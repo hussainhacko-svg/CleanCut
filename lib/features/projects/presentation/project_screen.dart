@@ -9,6 +9,7 @@ import 'package:cleancut/features/projects/domain/commands/clip_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/overlay_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/project_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/style_commands.dart';
+import 'package:cleancut/features/projects/domain/commands/text_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/transition_commands.dart';
 import 'package:cleancut/features/projects/domain/history/edit_command.dart';
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
@@ -23,12 +24,16 @@ import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/project_canvas.dart';
+import 'package:cleancut/features/projects/domain/model/text_clip.dart';
+import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/project_repository.dart';
 import 'package:cleancut/features/projects/domain/timeline/clip_lookup.dart';
+import 'package:cleancut/features/projects/domain/timeline/text_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/timeline_selection.dart';
 import 'package:cleancut/features/projects/presentation/editor/editor_state.dart';
 import 'package:cleancut/features/projects/presentation/editor/overlays/crop_overlay.dart';
 import 'package:cleancut/features/projects/presentation/editor/overlays/mask_overlay.dart';
+import 'package:cleancut/features/projects/presentation/editor/overlays/text_edit_overlay.dart';
 import 'package:cleancut/features/projects/presentation/editor/overlays/transform_gizmo.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/adjust_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/animation_panel.dart';
@@ -38,6 +43,7 @@ import 'package:cleancut/features/projects/presentation/editor/panels/filters_pa
 import 'package:cleancut/features/projects/presentation/editor/panels/mask_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/ratio_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/speed_panel.dart';
+import 'package:cleancut/features/projects/presentation/editor/panels/text_style_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/transform_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/transition_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/timeline/timeline_view.dart';
@@ -90,7 +96,13 @@ class ProjectScreen extends ConsumerWidget {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        // Back closes an open tool panel before leaving the editor.
+        // Back closes inline text editing first, then any open tool panel.
+        final editing = textEditingClipIdProvider(projectId);
+        if (ref.read(editing) != null) {
+          ref.read(editing.notifier).stop();
+          ref.read(provider.notifier).seal();
+          return;
+        }
         final panel = openToolPanelProvider(projectId);
         final open = ref.read(panel);
         if (open != null) {
@@ -244,6 +256,48 @@ class _Editor extends ConsumerWidget {
                 );
           }
         }
+      case DockTool.text:
+        final idGen = ref.read(idGeneratorProvider);
+        final clipId = idGen();
+        final atUs = ref.read(playbackPositionProvider(projectId));
+        ref.read(projectSessionProvider(projectId).notifier)
+          ..apply(
+            AddTextCommand(
+              text: l10n.textDefaultContent,
+              atUs: atUs,
+              newId: () => clipId,
+              newTrackId: idGen,
+            ),
+          )
+          ..seal();
+        final updated = ref
+            .read(projectSessionProvider(projectId))
+            .value
+            ?.history
+            .present;
+        if (updated != null) {
+          final loc = locateTextClip(updated, clipId);
+          if (loc != null) {
+            ref
+                .read(timelineSelectionControllerProvider(projectId).notifier)
+                .select(
+                  TextClipSelection(trackId: loc.track.id, clipId: clipId),
+                );
+            ref
+                .read(textEditingClipIdProvider(projectId).notifier)
+                .start(clipId);
+          }
+        }
+      case DockTool.edit || DockTool.style:
+        final selection = ref.read(
+          timelineSelectionControllerProvider(projectId),
+        );
+        final textLoc = locateTextSelection(project, selection);
+        if (textLoc == null) {
+          _soon(messenger, l10n);
+          return;
+        }
+        _onTextTool(ref, messenger, l10n, tool, textLoc);
       case DockTool.split ||
           DockTool.duplicate ||
           DockTool.delete ||
@@ -258,6 +312,11 @@ class _Editor extends ConsumerWidget {
         final selection = ref.read(
           timelineSelectionControllerProvider(projectId),
         );
+        final textLoc = locateTextSelection(project, selection);
+        if (textLoc != null) {
+          _onTextTool(ref, messenger, l10n, tool, textLoc);
+          return;
+        }
         final loc = locateSelection(project, selection);
         // Audio clips get their tools in Phase 9.
         if (loc == null) {
@@ -271,9 +330,90 @@ class _Editor extends ConsumerWidget {
             .open(ToolPanelKind.ratio);
       case DockTool.music ||
           DockTool.voice ||
-          DockTool.text ||
           DockTool.effect ||
           DockTool.volume:
+        _soon(messenger, l10n);
+    }
+  }
+
+  /// Seeks to the start of text clip [loc] unless the playhead already
+  /// shows it.
+  void _seekOntoTextClip(WidgetRef ref, TextClipLocation loc) {
+    final positionUs = ref.read(playbackPositionProvider(projectId));
+    final includeEnd = loc.endUs == project.durationUs;
+    final onClip =
+        positionUs >= loc.startUs &&
+        (positionUs < loc.endUs || (includeEnd && positionUs == loc.endUs));
+    if (!onClip) {
+      unawaited(
+        ref.read(playbackProvider(projectId).notifier).seekTo(loc.startUs),
+      );
+    }
+  }
+
+  /// Tools that act on the selected text clip [loc].
+  void _onTextTool(
+    WidgetRef ref,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+    DockTool tool,
+    TextClipLocation loc,
+  ) {
+    final session = ref.read(projectSessionProvider(projectId).notifier);
+    final idGen = ref.read(idGeneratorProvider);
+    switch (tool) {
+      case DockTool.edit:
+        _seekOntoTextClip(ref, loc);
+        ref
+            .read(textEditingClipIdProvider(projectId).notifier)
+            .start(loc.clip.id);
+      case DockTool.style:
+        _seekOntoTextClip(ref, loc);
+        ref
+            .read(openToolPanelProvider(projectId).notifier)
+            .open(ToolPanelKind.textStyle);
+      case DockTool.split:
+        final timeUs = ref.read(playbackPositionProvider(projectId));
+        if (!canSplitTextAt(project, loc.clip.id, timeUs)) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(l10n.textSplitOutside)));
+          return;
+        }
+        session
+          ..apply(SplitTextCommand(loc.clip.id, timeUs: timeUs, newId: idGen))
+          ..seal();
+      case DockTool.duplicate:
+        final copyId = idGen();
+        session
+          ..apply(
+            DuplicateTextCommand(
+              loc.clip.id,
+              newId: () => copyId,
+              newTrackId: idGen,
+            ),
+          )
+          ..seal();
+        final updated = ref
+            .read(projectSessionProvider(projectId))
+            .value
+            ?.history
+            .present;
+        final copyLoc = updated == null
+            ? null
+            : locateTextClip(updated, copyId);
+        if (copyLoc != null) {
+          ref
+              .read(timelineSelectionControllerProvider(projectId).notifier)
+              .select(
+                TextClipSelection(trackId: copyLoc.track.id, clipId: copyId),
+              );
+        }
+      case DockTool.delete:
+        session
+          ..apply(DeleteTextCommand(loc.clip.id))
+          ..seal();
+      case _:
         _soon(messenger, l10n);
     }
   }
@@ -403,6 +543,16 @@ class _Editor extends ConsumerWidget {
         afterClipId: selection.afterClipId,
       );
     }
+    if (kind == ToolPanelKind.textStyle) {
+      final textLoc = locateTextSelection(project, selection);
+      if (textLoc == null) return null;
+      return _TextStylePanelHost(
+        projectId: projectId,
+        clip: textLoc.clip,
+        clipStartUs: textLoc.startUs,
+        keyframeToleranceUs: keyframeToleranceUs(project),
+      );
+    }
     final loc = locateSelection(project, selection);
     if (loc == null) return null;
     final clip = loc.clip;
@@ -452,15 +602,56 @@ class _Editor extends ConsumerWidget {
         clipStartUs: clipStartUs,
       ),
       ToolPanelKind.ratio ||
-      ToolPanelKind.transition => const SizedBox.shrink(),
+      ToolPanelKind.transition ||
+      ToolPanelKind.textStyle => const SizedBox.shrink(),
     };
   }
 
-  /// The active preview overlay (crop handles while Crop is open, mask handles
-  /// while Mask is open with an active shape, or the direct-manipulation
-  /// transform gizmo whenever a main or overlay clip is selected), shown only
-  /// while the playhead is on that clip.
+  /// Full-width inline text editor overlay shown over the preview region while
+  /// editing a text clip (not clipped to a narrow portrait aspect box).
+  Widget? _textEditOverlay(WidgetRef ref, TimelineSelection selection) {
+    final textLoc = locateTextSelection(project, selection);
+    if (textLoc == null) return null;
+    final editingId = ref.watch(textEditingClipIdProvider(projectId));
+    if (editingId != textLoc.clip.id) return null;
+    final session = ref.read(projectSessionProvider(projectId).notifier);
+    return TextEditOverlay(
+      key: ValueKey(('textEdit', textLoc.clip.id)),
+      initialText: textLoc.clip.text,
+      style: textLoc.clip.style,
+      onChanged: (value) =>
+          session.apply(SetTextContentCommand(textLoc.clip.id, value)),
+      onDone: () {
+        ref.read(textEditingClipIdProvider(projectId).notifier).stop();
+        session.seal();
+      },
+    );
+  }
+
+  /// The active preview overlay (text gizmo, crop handles, mask handles, or
+  /// clip transform gizmo), shown only while the playhead is on that clip.
   Widget? _previewOverlay(WidgetRef ref, TimelineSelection selection) {
+    final textLoc = locateTextSelection(project, selection);
+    if (textLoc != null) {
+      final editingId = ref.watch(textEditingClipIdProvider(projectId));
+      if (editingId == textLoc.clip.id) return null;
+      return _OnClipOnly(
+        projectId: projectId,
+        startUs: textLoc.startUs,
+        endUs: textLoc.endUs,
+        includeEnd: textLoc.endUs == project.durationUs,
+        child: _TextTransformGizmo(
+          projectId: projectId,
+          clip: textLoc.clip,
+          clipStartUs: textLoc.startUs,
+          canvasRatio: project.canvas.aspect.ratio,
+          keyframeToleranceUs: keyframeToleranceUs(project),
+          onDoubleTap: () => ref
+              .read(textEditingClipIdProvider(projectId).notifier)
+              .start(textLoc.clip.id),
+        ),
+      );
+    }
     final loc = locateSelection(project, selection);
     if (loc == null) return null;
     final clip = loc.clip;
@@ -519,9 +710,13 @@ class _Editor extends ConsumerWidget {
     });
     final scheme = Theme.of(context).colorScheme;
     final selection = ref.watch(timelineSelectionControllerProvider(projectId));
+    // Keep the inline text editing provider alive for the editor's lifetime so
+    // tapping the root Text tool can start editing before the rebuild.
+    ref.watch(textEditingClipIdProvider(projectId));
     final tools = dockToolsFor(selection);
     final panel = _toolPanel(ref, selection);
     final overlay = _previewOverlay(ref, selection);
+    final textEditor = _textEditOverlay(ref, selection);
     void onTool(DockTool t) => unawaited(_onTool(context, ref, t));
     final transport = TransportBar(
       projectId: projectId,
@@ -555,10 +750,16 @@ class _Editor extends ConsumerWidget {
                             ),
                             child: ColoredBox(
                               color: scheme.surfaceContainerLowest,
-                              child: PreviewView(
-                                projectId: projectId,
-                                canvas: project.canvas,
-                                overlay: overlay,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  PreviewView(
+                                    projectId: projectId,
+                                    canvas: project.canvas,
+                                    overlay: overlay,
+                                  ),
+                                  ?textEditor,
+                                ],
                               ),
                             ),
                           ),
@@ -631,10 +832,16 @@ class _Editor extends ConsumerWidget {
                 left: 0,
                 right: 0,
                 bottom: sheetHeight,
-                child: PreviewView(
-                  projectId: projectId,
-                  canvas: project.canvas,
-                  overlay: overlay,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PreviewView(
+                      projectId: projectId,
+                      canvas: project.canvas,
+                      overlay: overlay,
+                    ),
+                    ?textEditor,
+                  ],
                 ),
               ),
               Positioned(
@@ -1989,4 +2196,211 @@ class _PlaybackBindingState extends ConsumerState<_PlaybackBinding> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// [TextStylePanel] bound to a [TextClip].
+class _TextStylePanelHost extends ConsumerStatefulWidget {
+  const new({
+    required this.projectId,
+    required this.clip,
+    required this.clipStartUs,
+    required this.keyframeToleranceUs,
+  });
+
+  final String projectId;
+  final TextClip clip;
+  final int clipStartUs;
+  final int keyframeToleranceUs;
+
+  @override
+  ConsumerState<_TextStylePanelHost> createState() =>
+      _TextStylePanelHostState();
+}
+
+class _TextStylePanelHostState extends ConsumerState<_TextStylePanelHost> {
+  int? _opacityDragAtUs;
+
+  @override
+  void didUpdateWidget(_TextStylePanelHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.clip.id != oldWidget.clip.id) _opacityDragAtUs = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clip = widget.clip;
+    final clipStartUs = widget.clipStartUs;
+    final session = ref.read(projectSessionProvider(widget.projectId).notifier);
+    final position = playbackPositionProvider(widget.projectId);
+    int atUs() => (ref.read(position) - clipStartUs).clamp(0, clip.durationUs);
+    final dragAtUs = _opacityDragAtUs;
+    final toleranceUs = widget.keyframeToleranceUs;
+
+    final opacityState = ref.watch(
+      position.select((positionUs) {
+        final t = (dragAtUs ?? positionUs - clipStartUs).clamp(
+          0,
+          clip.durationUs,
+        );
+        return (
+          value: clip.transform.editableAt(t, toleranceUs: toleranceUs).opacity,
+          active: clip.transform.hasKeyframeNear(
+            TransformProperty.opacity,
+            t,
+            toleranceUs: toleranceUs,
+          ),
+        );
+      }),
+    );
+
+    return TextStylePanel(
+      style: clip.style,
+      opacity: opacityState.value,
+      opacityAnimated: clip.transform.isAnimatedProperty(
+        TransformProperty.opacity,
+      ),
+      opacityKeyframeActive: opacityState.active,
+      containsArabic: TextFont.containsArabic(clip.text),
+      onStyleChanged: (next) =>
+          session.apply(SetTextStyleCommand(clip.id, next)),
+      onStyleSet: (next) => session
+        ..apply(SetTextStyleCommand(clip.id, next, coalesce: false))
+        ..seal(),
+      onStyleDragEnd: session.seal,
+      onOpacityDrag: (value) {
+        final dragAt = _opacityDragAtUs ??= atUs();
+        session.apply(
+          SetTextTransformValuesCommand(clip.id, atUs: dragAt, opacity: value),
+        );
+      },
+      onOpacitySet: (value) => session
+        ..apply(
+          SetTextTransformValuesCommand(
+            clip.id,
+            atUs: atUs(),
+            opacity: value,
+            coalesce: false,
+          ),
+        )
+        ..seal(),
+      onOpacityDragEnd: () {
+        if (mounted) setState(() => _opacityDragAtUs = null);
+        session.seal();
+      },
+      onToggleOpacityKeyframe: () => session
+        ..apply(
+          ToggleTextKeyframeCommand(
+            clip.id,
+            TransformProperty.opacity,
+            atUs: atUs(),
+          ),
+        )
+        ..seal(),
+      onClose: ref.read(openToolPanelProvider(widget.projectId).notifier).close,
+    );
+  }
+}
+
+/// [TransformGizmo] bound to a [TextClip], with double-tap to open inline
+/// editing.
+class _TextTransformGizmo extends ConsumerStatefulWidget {
+  const new({
+    required this.projectId,
+    required this.clip,
+    required this.clipStartUs,
+    required this.canvasRatio,
+    required this.keyframeToleranceUs,
+    required this.onDoubleTap,
+  });
+
+  final String projectId;
+  final TextClip clip;
+  final int clipStartUs;
+  final double canvasRatio;
+  final int keyframeToleranceUs;
+  final VoidCallback onDoubleTap;
+
+  @override
+  ConsumerState<_TextTransformGizmo> createState() =>
+      _TextTransformGizmoState();
+}
+
+class _TextTransformGizmoState extends ConsumerState<_TextTransformGizmo> {
+  int? _gestureAtUs;
+
+  @override
+  void didUpdateWidget(_TextTransformGizmo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.clip.id != oldWidget.clip.id) _gestureAtUs = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clip = widget.clip;
+    final clipStartUs = widget.clipStartUs;
+    final session = ref.read(projectSessionProvider(widget.projectId).notifier);
+    final positionProvider = playbackPositionProvider(widget.projectId);
+    final gestureAtUs = _gestureAtUs;
+    final toleranceUs = widget.keyframeToleranceUs;
+    final resolved = ref.watch(
+      positionProvider.select(
+        (positionUs) => clip.transform.editableAt(
+          (gestureAtUs ?? positionUs - clipStartUs).clamp(0, clip.durationUs),
+          toleranceUs: toleranceUs,
+        ),
+      ),
+    );
+    // Approximate box aspect for the gizmo frame based on text length and
+    // line count (pixel rendering stays 100% native in TextRenderEffect).
+    final lines = clip.text.split('\n');
+    final longest = lines.fold<int>(
+      1,
+      (m, l) => l.runes.length > m ? l.runes.length : m,
+    );
+    final boxRatio = ((longest * 0.62) / (lines.length * clip.style.lineHeight))
+        .clamp(0.4, 4.5);
+    // Scale the gizmo's visual outline proportional to fontSize so it frames
+    // the rendered text nicely while preserving the exact model `scale`.
+    final frameScale =
+        resolved.scale * (clip.style.fontSize * 4.2).clamp(0.22, 1.0);
+    final frameScaleRatio = frameScale / resolved.scale;
+    return TransformGizmo(
+      position: resolved.position,
+      scale: frameScale,
+      rotation: resolved.rotation,
+      sourceRatio: boxRatio,
+      crop: CropRect.full,
+      fitMode: FitMode.fit,
+      showFrame: true,
+      onDoubleTap: widget.onDoubleTap,
+      onChangeStart: () {
+        final at = (ref.read(positionProvider) - clipStartUs).clamp(
+          0,
+          clip.durationUs,
+        );
+        setState(() => _gestureAtUs = at);
+      },
+      onChanged: ({position, scale, rotation}) {
+        final at =
+            _gestureAtUs ??
+            (ref.read(positionProvider) - clipStartUs).clamp(
+              0,
+              clip.durationUs,
+            );
+        session.apply(
+          SetTextTransformValuesCommand(
+            clip.id,
+            atUs: at,
+            position: position,
+            scale: scale == null ? null : scale / frameScaleRatio,
+            rotation: rotation,
+          ),
+        );
+      },
+      onChangeEnd: () {
+        if (mounted) setState(() => _gestureAtUs = null);
+        session.seal();
+      },
+    );
+  }
 }

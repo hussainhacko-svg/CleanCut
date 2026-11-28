@@ -152,9 +152,9 @@ docs/PLAN.md, docs/DESIGN.md
   points over source progress (0–1), monotone cubic in log-speed space;
   model and engine both use the same **64 constant-speed steps**. Trim
   stretches a curve; split divides it (each half resampled from the original).
-- **Schema:** `Project.currentSchemaVersion` is **7** (v2 speed curves, v3
+- **Schema:** `Project.currentSchemaVersion` is **8** (v2 speed curves, v3
   crop/border/background/keyframes, v4 filter/adjustments, v5 blur/mask,
-  v6 main-track transitions, v7 clip animation). Any
+  v6 main-track transitions, v7 clip animation, v8 text tracks). Any
   format change bumps it with a migration in `project_codec.dart` and a
   migration test.
 - Minimum clip length is 0.1 s.
@@ -294,7 +294,35 @@ docs/PLAN.md, docs/DESIGN.md
 | 6C — transitions | done | `main` (PR #17) |
 | Unused code & docs cleanup | done | `main` |
 | 7A — overlay layers (PiP photos & videos) | done | `main` (PR #19) |
-| 7B — clip animation (In / Out / Combo, Ken Burns) | PR open | `feat/phase-7b-clip-animation` |
+| 7B — clip animation (In / Out / Combo, Ken Burns) | done | `main` (PR #20) |
+| 8A — core text, basic style & Arabic fonts | PR open | `feat/phase-8a-core-text` |
+
+**Phase 8A handoff (Gemini, 2026-11-29, on `feat/phase-8a-core-text`):**
+owner chose a 3-part Phase 8 split (8A core text + basic style, 8B advanced
+style + global presets, 8C text motion), consolidated text dock
+(`Back · Edit · Style · Animation · Split · Duplicate · Delete`), global saved
+presets (8B), and CapCut-style Latin + Arabic fonts with full Arabic typing.
+Implemented end-to-end: 24 bundled SIL OFL fonts (13 Latin + 11 Arabic in
+`assets/fonts/`, registered in `pubspec.yaml` & `licenses.dart`), `TextFont`
+catalog, `TextClip` / `TextStyleSpec` / `TextTrack` / `PlacedTextClip`
+(schema v8 + v7→v8 migration), `text_lookup.dart`, `text_commands.dart`
+(add, edit, style, transform/keyframes, trim, move/lane-switch, split,
+duplicate, delete), Pigeon `TextTrackSpec` / `TextClipSpec`, composition-wide
+Kotlin `TextRenderEffect` (Android `StaticLayout` BiDi/Arabic shaping +
+cached premultiplied GL textures + live `LiveTextLayers` swaps with zero
+player rebuild inside video duration + trailing blank background padding for
+text-only or past-video clips), timeline text lanes (trim handles, long-press
+move/lane-switch, keyframes), `TextEditOverlay` (auto-RTL for Arabic),
+`TransformGizmo` double-tap to edit, and `TextStylePanel` (`Font | Color |
+Spacing`, All/Arabic/Latin filter). Emulator visual check passed on `-gpu host`
+(`Medium_Phone_API_37.0`): verified live Latin (`Manrope` / `Anton`) and Arabic
+(`Cairo` / `Aref Ruqaa`, full cursive ligatures & RTL) rendering over playing
+video, stacked text lanes, drag-to-move, live font/color switching, and
+full-width Arabic inline editing. Fixes from the visual pass: explicit `wght`
+variation axis (`400`/`700`) on variable fonts in `TextFontLibrary` and font
+cards (preventing Android's thin default axis), and mounting `TextEditOverlay`
+full-width over the preview region instead of inside the narrow portrait video
+box. All checks green at commit; owner merges.
 
 **Phase 7B handoff (Claude, 2026-11-29, PR open from
 `feat/phase-7b-clip-animation`):** owner chose a CapCut-style animation
@@ -379,4 +407,8 @@ an old curve until a Normal speed is set.
 - **Overlays (Phase 7A):** newly added overlays start scaled to 50% centered,
   and video overlays default to muted.
 - **Motion / Animation (Phase 7B):** CapCut-style animation/motion behavior.
+- **Text (Phase 8):** split into 8A (core text + basic style), 8B (advanced
+  style + global saved presets), 8C (text motion); consolidated dock
+  (`Back · Edit · Style · Animation · Split · Duplicate · Delete`);
+  CapCut-style Latin & Arabic SIL OFL fonts with full Arabic/RTL typing.
 - Trim = drag the white handles; reorder = long-press + drag.

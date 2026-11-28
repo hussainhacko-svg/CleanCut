@@ -37,8 +37,7 @@ flutter:
   generate: true
   assets:
     - assets/icons/
-    - assets/fonts/OFL-Manrope.txt
-    - assets/fonts/OFL-JetBrainsMono.txt
+    - assets/fonts/
   fonts:
     - family: Manrope
       fonts:
@@ -46,3 +45,77 @@ flutter:
     - family: JetBrainsMono
       fonts:
         - asset: assets/fonts/jetbrains_mono.ttf
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/montserrat.ttf
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/anton.ttf
+    - family: BebasNeue
+      fonts:
+        - asset: assets/fonts/bebas_neue.ttf
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/oswald.ttf
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/playfair_display.ttf
+    - family: Fredoka
+      fonts:
+        - asset: assets/fonts/fredoka.ttf
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/caveat.ttf
+    - family: Pacifico
+      fonts:
+        - asset: assets/fonts/pacifico.ttf
+    - family: Cinzel
+      fonts:
+        - asset: assets/fonts/cinzel.ttf
+    - family: Bangers
+      fonts:
+        - asset: assets/fonts/bangers.ttf
+    - family: DancingScript
+      fonts:
+        - asset: assets/fonts/dancing_script.ttf
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/cairo.ttf
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/tajawal_regular.ttf
+        - asset: assets/fonts/tajawal_bold.ttf
+          weight: 700
+    - family: Changa
+      fonts:
+        - asset: assets/fonts/changa.ttf
+    - family: Lalezar
+      fonts:
+        - asset: assets/fonts/lalezar.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/amiri_regular.ttf
+        - asset: assets/fonts/amiri_bold.ttf
+          weight: 700
+    - family: ArefRuqaa
+      fonts:
+        - asset: assets/fonts/aref_ruqaa_regular.ttf
+        - asset: assets/fonts/aref_ruqaa_bold.ttf
+          weight: 700
+    - family: ReemKufi
+      fonts:
+        - asset: assets/fonts/reem_kufi.ttf
+    - family: Marhey
+      fonts:
+        - asset: assets/fonts/marhey.ttf
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/ibm_plex_sans_arabic_regular.ttf
+        - asset: assets/fonts/ibm_plex_sans_arabic_bold.ttf
+          weight: 700
+    - family: ElMessiri
+      fonts:
+        - asset: assets/fonts/el_messiri.ttf
+    - family: Lemonada
+      fonts:
+        - asset: assets/fonts/lemonada.ttf

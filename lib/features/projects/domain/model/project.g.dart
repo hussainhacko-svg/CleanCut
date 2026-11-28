@@ -24,6 +24,11 @@ _Project _$ProjectFromJson(Map<String, dynamic> json) => _Project(
           ?.map((e) => LayerTrack.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <LayerTrack>[],
+  textTracks:
+      (json['textTracks'] as List<dynamic>?)
+          ?.map((e) => TextTrack.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <TextTrack>[],
   audioTracks:
       (json['audioTracks'] as List<dynamic>?)
           ?.map((e) => AudioTrack.fromJson(e as Map<String, dynamic>))
@@ -40,5 +45,6 @@ Map<String, dynamic> _$ProjectToJson(_Project instance) => <String, dynamic>{
   'canvas': instance.canvas.toJson(),
   'mainTrack': instance.mainTrack.toJson(),
   'overlayTracks': instance.overlayTracks.map((e) => e.toJson()).toList(),
+  'textTracks': instance.textTracks.map((e) => e.toJson()).toList(),
   'audioTracks': instance.audioTracks.map((e) => e.toJson()).toList(),
 };

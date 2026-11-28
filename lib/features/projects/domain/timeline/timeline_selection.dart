@@ -32,6 +32,14 @@ sealed class TimelineSelection {
       final track when track.id == trackId => this,
       final track => OverlaySelection(trackId: track.id, clipId: clipId),
     },
+    TextClipSelection(:final trackId, :final clipId) => switch (project
+        .textTracks
+        .where((t) => t.items.any((i) => i.clip.id == clipId))
+        .firstOrNull) {
+      null => none,
+      final track when track.id == trackId => this,
+      final track => TextClipSelection(trackId: track.id, clipId: clipId),
+    },
     AudioSelection(:final trackId, :final clipId) =>
       project.audioTracks.any(
             (t) => t.id == trackId && t.items.any((i) => i.clip.id == clipId),
@@ -104,6 +112,28 @@ final class OverlaySelection extends TimelineSelection {
 
   @override
   int get hashCode => Object.hash(trackId, clipId);
+}
+
+/// A clip on a text track (named `TextClipSelection` to avoid colliding with
+/// Flutter's `TextSelection`).
+final class TextClipSelection extends TimelineSelection {
+  /// Selects [clipId] on text track [trackId].
+  const new({required this.trackId, required this.clipId});
+
+  /// The text track.
+  final String trackId;
+
+  /// The selected text clip's id.
+  final String clipId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextClipSelection &&
+      other.trackId == trackId &&
+      other.clipId == clipId;
+
+  @override
+  int get hashCode => Object.hash(TextClipSelection, trackId, clipId);
 }
 
 /// A clip on an audio track.

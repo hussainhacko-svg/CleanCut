@@ -11,6 +11,7 @@ import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/project_canvas.dart';
 import 'package:cleancut/features/projects/domain/model/speed_curve.dart';
+import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -381,5 +382,58 @@ void main() {
       expect(uncropped.transform.single.scale, 1);
       expect(uncropped.transform.single.opacity, 1);
     });
+  });
+
+  group('text tracks (Phase 8A)', () {
+    test(
+      'maps text tracks with resolved font assets and keyframed transform',
+      () {
+        final base = project(mainSeconds: [6]);
+        final p = base.copyWith(
+          textTracks: [
+            TextTrack(
+              id: 'tt0',
+              items: [
+                PlacedTextClip(
+                  startUs: 1000000,
+                  clip: TextClip(
+                    id: 't0',
+                    text: 'مرحبا',
+                    durationUs: 3000000,
+                    style: const TextStyleSpec(
+                      fontId: 'tajawal',
+                      fontSize: 0.1,
+                      colorArgb: 0xFFFFD166,
+                      bold: true,
+                      alignment: TextAlignment.right,
+                    ),
+                    transform: ClipTransform(
+                      opacity: Animatable.keyframed([
+                        Keyframe(timeUs: 0, value: 0),
+                        Keyframe(timeUs: 3000000, value: 1),
+                      ]),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+
+        final spec = compositionSpecOf(p);
+        expect(spec.textTracks, hasLength(1));
+        final mapped = spec.textTracks.single.clips.single;
+        expect(mapped.startUs, 1000000);
+        expect(mapped.durationUs, 3000000);
+        expect(mapped.text, 'مرحبا');
+        expect(mapped.fontId, 'tajawal');
+        expect(mapped.fontAsset, 'assets/fonts/tajawal_regular.ttf');
+        expect(mapped.boldFontAsset, 'assets/fonts/tajawal_bold.ttf');
+        expect(mapped.isVariableFont, isFalse);
+        expect(mapped.alignment, SpecTextAlignment.right);
+        expect(mapped.transform.first.opacity, 0);
+        expect(mapped.transform.last.opacity, 1);
+      },
+    );
   });
 }

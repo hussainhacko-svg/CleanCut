@@ -63,7 +63,7 @@ Horizontally scrolling row (`ToolDock`, height 64dp); items ≥ 60dp wide with 2
 |---|---|
 | Nothing selected | ⊕ Add media · Music · Voice · Text · Effect · Overlay · Ratio |
 | Video/photo or overlay clip selected | ‹ Back · Split · Duplicate · Filters · Crop · Transform · Adjust · Blur · Mask · Speed · Animation · Volume · Delete |
-| Text selected (Phase 8, kit "Edit") | ‹ Back · Split · Edit · Delete · Color · Font · Align |
+| Text selected (Phase 8, consolidated panels) | ‹ Back · Edit · Style · Animation · Split · Duplicate · Delete |
 | Audio selected | ‹ Back · Split · Volume · Speed · Delete |
 
 Tools whose phase hasn't shipped show "Coming in a later update." All icons come from the Clipcraft icon pack (`assets/icons/`). Category icons keep their built-in duotone color; the pack's uncategorized grey glyphs (chevrons, close, plus, more, settings, info, sliders) take the ambient icon color so they follow the theme and dim when disabled (`AppIcons.neutral`). On filled buttons every icon is tinted `onPrimary`. **Duplicate** sits right after Split (owner decision).
@@ -163,6 +163,14 @@ No Clipcraft frame covers this panel; it reuses the Transition panel's patterns 
   - Tapping a preset plays that part of the clip once (`Playback.playRange`) and pauses at its end; any play, pause or seek cancels the auto-pause. **Reset** removes the whole animation.
 - The animation sits on top of the clip's transform and keyframes (offsets add, scale and opacity multiply) and adapts to the clip length: a trim shorter than In + Out shrinks both proportionally; a split keeps In on the left part, Out on the right, and the Combo on both.
 - Timeline: animated clips show thin accent bars along the bottom of the pill where In/Out play, or across the whole pill for a Combo.
+
+### Text & Text style panel (Phase 8A)
+
+- Tapping **Text** in the root dock inserts a 3 s text clip at the playhead on the lowest free text lane (stacking overlapping clips onto a new frontmost text lane above overlays), selects it, and opens `TextEditOverlay` for immediate inline typing.
+- **Arabic & BiDi support:** `TextEditOverlay` switches automatically to RTL while typing Arabic text; native rendering uses Android `StaticLayout` (`FIRSTSTRONG_LTR`) with visual Left/Center/Right canvas alignment and suppresses extra letter-spacing on Arabic runs so cursive letter joining never splits.
+- **On-preview:** Selected text clips display `TransformGizmo` (1-finger move, 2-finger pinch/rotate, snap guides) and open `TextEditOverlay` on double-tap (or via the `Edit` dock tool).
+- **Text style panel (`Style` dock tool, Phase 8A):** `Font` (All / Arabic / Latin filter chips across 24 bundled CapCut-style SIL OFL fonts — 13 Latin, 11 Arabic), `Color` (color swatches + keyframable Opacity slider), and `Spacing` (Bold / Italic / Underline, Left / Center / Right alignment, Size, Letter spacing, Line spacing — each slider with snap haptics, tap-to-type, and tab-scoped Reset). Gradient fill, Stroke, Shadow, Background box, and global saved presets arrive in 8B; text motion in 8C.
+- **Timeline:** Text lanes sit above overlay lanes in `TimelineColors.text` (`#FF9F43`), showing a snippet of the text with 48 dp trim handles, long-press move/lane-switch with snapping, and keyframe diamond markers.
 
 ### Timeline
 

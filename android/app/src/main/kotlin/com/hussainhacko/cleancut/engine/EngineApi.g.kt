@@ -293,6 +293,21 @@ enum class SpecTransitionType(val raw: Int) {
   }
 }
 
+/** Horizontal alignment of lines within a text clip (Phase 8A). */
+enum class SpecTextAlignment(val raw: Int) {
+  LEFT(0),
+  CENTER(1),
+  RIGHT(2);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): SpecTextAlignment? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /** Player status, mirroring Media3's `Player.STATE_*`. */
 enum class PlaybackStatus(val raw: Int) {
   IDLE(0),
@@ -1022,8 +1037,163 @@ data class OverlayTrackSpec (
 }
 
 /**
- * What the preview plays: the main track plus any overlay tracks, fitted
- * into the canvas.
+ * One text clip placed on a text track (Phase 8A).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class TextClipSpec (
+  /** Timeline start in microseconds. */
+  val startUs: Long,
+  /** Display length in microseconds. */
+  val durationUs: Long,
+  /** UTF-16 text content (supports Latin, Arabic, and mixed BiDi lines). */
+  val text: String,
+  /** Stable bundled font id. */
+  val fontId: String,
+  /** Flutter asset path of the regular/variable TTF (`assets/fonts/...`). */
+  val fontAsset: String,
+  /** Optional Flutter asset path of a dedicated static bold TTF. */
+  val boldFontAsset: String? = null,
+  /** Whether [fontAsset] is a variable-weight TTF supporting `wght`. */
+  val isVariableFont: Boolean,
+  /** Font size as a fraction of the canvas short side. */
+  val fontSize: Double,
+  /** Solid text color (`0xAARRGGBB`). */
+  val colorArgb: Long,
+  val bold: Boolean,
+  val italic: Boolean,
+  val underline: Boolean,
+  val alignment: SpecTextAlignment,
+  /** Extra tracking in em units (0 = default). */
+  val letterSpacing: Double,
+  /** Line-height multiplier. */
+  val lineHeight: Double,
+  /** Clip-relative transform samples; one sample means constant. */
+  val transform: List<TransformSampleSpec>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): TextClipSpec {
+      val startUs = pigeonVar_list[0] as Long
+      val durationUs = pigeonVar_list[1] as Long
+      val text = pigeonVar_list[2] as String
+      val fontId = pigeonVar_list[3] as String
+      val fontAsset = pigeonVar_list[4] as String
+      val boldFontAsset = pigeonVar_list[5] as String?
+      val isVariableFont = pigeonVar_list[6] as Boolean
+      val fontSize = pigeonVar_list[7] as Double
+      val colorArgb = pigeonVar_list[8] as Long
+      val bold = pigeonVar_list[9] as Boolean
+      val italic = pigeonVar_list[10] as Boolean
+      val underline = pigeonVar_list[11] as Boolean
+      val alignment = pigeonVar_list[12] as SpecTextAlignment
+      val letterSpacing = pigeonVar_list[13] as Double
+      val lineHeight = pigeonVar_list[14] as Double
+      val transform = pigeonVar_list[15] as List<TransformSampleSpec>
+      return TextClipSpec(startUs, durationUs, text, fontId, fontAsset, boldFontAsset, isVariableFont, fontSize, colorArgb, bold, italic, underline, alignment, letterSpacing, lineHeight, transform)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      startUs,
+      durationUs,
+      text,
+      fontId,
+      fontAsset,
+      boldFontAsset,
+      isVariableFont,
+      fontSize,
+      colorArgb,
+      bold,
+      italic,
+      underline,
+      alignment,
+      letterSpacing,
+      lineHeight,
+      transform,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as TextClipSpec
+    return EngineApiPigeonUtils.deepEquals(this.startUs, other.startUs) && EngineApiPigeonUtils.deepEquals(this.durationUs, other.durationUs) && EngineApiPigeonUtils.deepEquals(this.text, other.text) && EngineApiPigeonUtils.deepEquals(this.fontId, other.fontId) && EngineApiPigeonUtils.deepEquals(this.fontAsset, other.fontAsset) && EngineApiPigeonUtils.deepEquals(this.boldFontAsset, other.boldFontAsset) && EngineApiPigeonUtils.deepEquals(this.isVariableFont, other.isVariableFont) && EngineApiPigeonUtils.deepEquals(this.fontSize, other.fontSize) && EngineApiPigeonUtils.deepEquals(this.colorArgb, other.colorArgb) && EngineApiPigeonUtils.deepEquals(this.bold, other.bold) && EngineApiPigeonUtils.deepEquals(this.italic, other.italic) && EngineApiPigeonUtils.deepEquals(this.underline, other.underline) && EngineApiPigeonUtils.deepEquals(this.alignment, other.alignment) && EngineApiPigeonUtils.deepEquals(this.letterSpacing, other.letterSpacing) && EngineApiPigeonUtils.deepEquals(this.lineHeight, other.lineHeight) && EngineApiPigeonUtils.deepEquals(this.transform, other.transform)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.startUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.durationUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.text)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.fontId)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.fontAsset)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.boldFontAsset)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.isVariableFont)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.fontSize)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.colorArgb)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.bold)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.italic)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.underline)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.alignment)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.letterSpacing)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.lineHeight)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.transform)
+    return result
+  }
+  override fun toString(): String {
+    return "TextClipSpec(startUs=$startUs, durationUs=$durationUs, text=$text, fontId=$fontId, fontAsset=$fontAsset, boldFontAsset=$boldFontAsset, isVariableFont=$isVariableFont, fontSize=$fontSize, colorArgb=$colorArgb, bold=$bold, italic=$italic, underline=$underline, alignment=$alignment, letterSpacing=$letterSpacing, lineHeight=$lineHeight, transform=$transform)"
+  }
+}
+
+/**
+ * One text track of non-overlapping text clips (Phase 8A).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class TextTrackSpec (
+  /** Non-overlapping text clips, sorted by start time. */
+  val clips: List<TextClipSpec>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): TextTrackSpec {
+      val clips = pigeonVar_list[0] as List<TextClipSpec>
+      return TextTrackSpec(clips)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      clips,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as TextTrackSpec
+    return EngineApiPigeonUtils.deepEquals(this.clips, other.clips)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.clips)
+    return result
+  }
+  override fun toString(): String {
+    return "TextTrackSpec(clips=$clips)"
+  }
+}
+
+/**
+ * What the preview plays: the main track plus any overlay and text tracks,
+ * fitted into the canvas.
  *
  * Generated class from Pigeon that represents data sent in messages.
  */
@@ -1038,7 +1208,9 @@ data class CompositionSpec (
   /** What fills the canvas behind the clips. */
   val background: BackgroundSpec,
   /** Overlay (PiP) tracks, frontmost first (index 0 renders on top). */
-  val overlayTracks: List<OverlayTrackSpec>
+  val overlayTracks: List<OverlayTrackSpec>,
+  /** Text tracks, frontmost first (index 0 renders on top of all lower tracks). */
+  val textTracks: List<TextTrackSpec>
 )
  {
   companion object {
@@ -1049,7 +1221,8 @@ data class CompositionSpec (
       val frameRate = pigeonVar_list[3] as Long
       val background = pigeonVar_list[4] as BackgroundSpec
       val overlayTracks = pigeonVar_list[5] as List<OverlayTrackSpec>
-      return CompositionSpec(clips, canvasWidth, canvasHeight, frameRate, background, overlayTracks)
+      val textTracks = pigeonVar_list[6] as List<TextTrackSpec>
+      return CompositionSpec(clips, canvasWidth, canvasHeight, frameRate, background, overlayTracks, textTracks)
     }
   }
   fun toList(): List<Any?> {
@@ -1060,6 +1233,7 @@ data class CompositionSpec (
       frameRate,
       background,
       overlayTracks,
+      textTracks,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1070,7 +1244,7 @@ data class CompositionSpec (
       return true
     }
     val other = other as CompositionSpec
-    return EngineApiPigeonUtils.deepEquals(this.clips, other.clips) && EngineApiPigeonUtils.deepEquals(this.canvasWidth, other.canvasWidth) && EngineApiPigeonUtils.deepEquals(this.canvasHeight, other.canvasHeight) && EngineApiPigeonUtils.deepEquals(this.frameRate, other.frameRate) && EngineApiPigeonUtils.deepEquals(this.background, other.background) && EngineApiPigeonUtils.deepEquals(this.overlayTracks, other.overlayTracks)
+    return EngineApiPigeonUtils.deepEquals(this.clips, other.clips) && EngineApiPigeonUtils.deepEquals(this.canvasWidth, other.canvasWidth) && EngineApiPigeonUtils.deepEquals(this.canvasHeight, other.canvasHeight) && EngineApiPigeonUtils.deepEquals(this.frameRate, other.frameRate) && EngineApiPigeonUtils.deepEquals(this.background, other.background) && EngineApiPigeonUtils.deepEquals(this.overlayTracks, other.overlayTracks) && EngineApiPigeonUtils.deepEquals(this.textTracks, other.textTracks)
   }
 
   override fun hashCode(): Int {
@@ -1081,10 +1255,11 @@ data class CompositionSpec (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.frameRate)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.background)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.overlayTracks)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.textTracks)
     return result
   }
   override fun toString(): String {
-    return "CompositionSpec(clips=$clips, canvasWidth=$canvasWidth, canvasHeight=$canvasHeight, frameRate=$frameRate, background=$background, overlayTracks=$overlayTracks)"
+    return "CompositionSpec(clips=$clips, canvasWidth=$canvasWidth, canvasHeight=$canvasHeight, frameRate=$frameRate, background=$background, overlayTracks=$overlayTracks, textTracks=$textTracks)"
   }
 }
 
@@ -1225,75 +1400,90 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       134.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          PlaybackStatus.ofRaw(it.toInt())
+          SpecTextAlignment.ofRaw(it.toInt())
         }
       }
       135.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          SpeedStepSpec.fromList(it)
+        (readValue(buffer) as Long?)?.let {
+          PlaybackStatus.ofRaw(it.toInt())
         }
       }
       136.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TransformSampleSpec.fromList(it)
+          SpeedStepSpec.fromList(it)
         }
       }
       137.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          MaskSampleSpec.fromList(it)
+          TransformSampleSpec.fromList(it)
         }
       }
       138.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          MaskSpec.fromList(it)
+          MaskSampleSpec.fromList(it)
         }
       }
       139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ColorAdjustmentsSpec.fromList(it)
+          MaskSpec.fromList(it)
         }
       }
       140.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ClipStyleSpec.fromList(it)
+          ColorAdjustmentsSpec.fromList(it)
         }
       }
       141.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          BackgroundSpec.fromList(it)
+          ClipStyleSpec.fromList(it)
         }
       }
       142.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TransitionSpec.fromList(it)
+          BackgroundSpec.fromList(it)
         }
       }
       143.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ClipSpec.fromList(it)
+          TransitionSpec.fromList(it)
         }
       }
       144.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlacedClipSpec.fromList(it)
+          ClipSpec.fromList(it)
         }
       }
       145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          OverlayTrackSpec.fromList(it)
+          PlacedClipSpec.fromList(it)
         }
       }
       146.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          CompositionSpec.fromList(it)
+          OverlayTrackSpec.fromList(it)
         }
       }
       147.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlayerStateEvent.fromList(it)
+          TextClipSpec.fromList(it)
         }
       }
       148.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          TextTrackSpec.fromList(it)
+        }
+      }
+      149.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          CompositionSpec.fromList(it)
+        }
+      }
+      150.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerStateEvent.fromList(it)
+        }
+      }
+      151.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           WaveformData.fromList(it)
         }
@@ -1323,64 +1513,76 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
         stream.write(133)
         writeValue(stream, value.raw.toLong())
       }
-      is PlaybackStatus -> {
+      is SpecTextAlignment -> {
         stream.write(134)
         writeValue(stream, value.raw.toLong())
       }
-      is SpeedStepSpec -> {
+      is PlaybackStatus -> {
         stream.write(135)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is TransformSampleSpec -> {
+      is SpeedStepSpec -> {
         stream.write(136)
         writeValue(stream, value.toList())
       }
-      is MaskSampleSpec -> {
+      is TransformSampleSpec -> {
         stream.write(137)
         writeValue(stream, value.toList())
       }
-      is MaskSpec -> {
+      is MaskSampleSpec -> {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is ColorAdjustmentsSpec -> {
+      is MaskSpec -> {
         stream.write(139)
         writeValue(stream, value.toList())
       }
-      is ClipStyleSpec -> {
+      is ColorAdjustmentsSpec -> {
         stream.write(140)
         writeValue(stream, value.toList())
       }
-      is BackgroundSpec -> {
+      is ClipStyleSpec -> {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is TransitionSpec -> {
+      is BackgroundSpec -> {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is ClipSpec -> {
+      is TransitionSpec -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is PlacedClipSpec -> {
+      is ClipSpec -> {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is OverlayTrackSpec -> {
+      is PlacedClipSpec -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is CompositionSpec -> {
+      is OverlayTrackSpec -> {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is PlayerStateEvent -> {
+      is TextClipSpec -> {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is WaveformData -> {
+      is TextTrackSpec -> {
         stream.write(148)
+        writeValue(stream, value.toList())
+      }
+      is CompositionSpec -> {
+        stream.write(149)
+        writeValue(stream, value.toList())
+      }
+      is PlayerStateEvent -> {
+        stream.write(150)
+        writeValue(stream, value.toList())
+      }
+      is WaveformData -> {
+        stream.write(151)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)

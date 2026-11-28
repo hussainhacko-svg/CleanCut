@@ -46,14 +46,14 @@ class AuditRegressionTest {
             listOf(ClipSpec("content://i", SpecMediaKind.IMAGE, 3_000_000, 0, 400, 1.0, true, emptyList(), styleSpec(), null, false)),
             1080,
             1920,
-            30, backgroundSpec(), emptyList(),
+            30, backgroundSpec(), emptyList(), emptyList(),
         )
         assertEquals(1L, CompositionPlan.of(spec).items.single().imageDurationMs)
         val normal = CompositionSpec(
             listOf(ClipSpec("content://i", SpecMediaKind.IMAGE, 3_000_000, 0, 2_500_000, 1.0, true, emptyList(), styleSpec(), null, false)),
             1080,
             1920,
-            30, backgroundSpec(), emptyList(),
+            30, backgroundSpec(), emptyList(), emptyList(),
         )
         assertEquals(2500L, CompositionPlan.of(normal).items.single().imageDurationMs)
     }

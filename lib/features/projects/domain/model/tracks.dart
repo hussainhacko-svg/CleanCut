@@ -1,5 +1,6 @@
 import 'package:cleancut/features/projects/domain/model/clip.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transition.dart';
+import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/time.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -177,6 +178,41 @@ abstract class AudioTrack with _$AudioTrack {
 
   /// Parses an audio track from JSON.
   factory fromJson(Map<String, dynamic> json) => _$AudioTrackFromJson(json);
+
+  /// End of the last item.
+  int get endUs =>
+      items.fold(0, (end, i) => i.range.endUs > end ? i.range.endUs : end);
+}
+
+/// A text clip placed at a fixed time on a text track (Phase 8A).
+@freezed
+abstract class PlacedTextClip with _$PlacedTextClip {
+  /// Creates a placed text clip.
+  const factory({required int startUs, required TextClip clip}) =
+      _PlacedTextClip;
+
+  const new _();
+
+  /// Parses a placed text clip from JSON.
+  factory fromJson(Map<String, dynamic> json) => _$PlacedTextClipFromJson(json);
+
+  /// Time span on the timeline.
+  TimeRange get range => TimeRange(startUs, startUs + clip.durationUs);
+}
+
+/// A text track with freely placed, non-overlapping text clips (Phase 8A).
+@freezed
+abstract class TextTrack with _$TextTrack {
+  /// Creates a text track.
+  const factory({
+    required String id,
+    @Default(<PlacedTextClip>[]) List<PlacedTextClip> items,
+  }) = _TextTrack;
+
+  const new _();
+
+  /// Parses a text track from JSON.
+  factory fromJson(Map<String, dynamic> json) => _$TextTrackFromJson(json);
 
   /// End of the last item.
   int get endUs =>

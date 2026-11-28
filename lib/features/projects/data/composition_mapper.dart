@@ -13,6 +13,8 @@ import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/speed_curve.dart';
+import 'package:cleancut/features/projects/domain/model/text_clip.dart';
+import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/model/time.dart';
 import 'package:cleancut/features/projects/domain/model/vec2.dart';
 
@@ -126,6 +128,55 @@ CompositionSpec compositionSpecOf(
                 ),
             ],
           ),
+    ],
+    textTracks: [
+      for (final track in project.textTracks)
+        if (track.items.isNotEmpty)
+          TextTrackSpec(
+            clips: [
+              for (final item in track.items)
+                textClipSpecOf(item.clip, startUs: item.startUs, fps: fps),
+            ],
+          ),
+    ],
+  );
+}
+
+/// Maps a placed domain [TextClip] to its Pigeon [TextClipSpec].
+TextClipSpec textClipSpecOf(
+  TextClip clip, {
+  required int startUs,
+  required int fps,
+}) {
+  final style = clip.style;
+  final font = TextFont.byId(style.fontId);
+  return TextClipSpec(
+    startUs: startUs,
+    durationUs: clip.durationUs,
+    text: clip.text,
+    fontId: font.id,
+    fontAsset: font.regularAsset,
+    boldFontAsset: font.boldAsset,
+    isVariableFont: font.isVariable,
+    fontSize: style.fontSize,
+    colorArgb: style.colorArgb,
+    bold: style.bold,
+    italic: style.italic,
+    underline: style.underline,
+    alignment: switch (style.alignment) {
+      TextAlignment.left => SpecTextAlignment.left,
+      TextAlignment.center => SpecTextAlignment.center,
+      TextAlignment.right => SpecTextAlignment.right,
+    },
+    letterSpacing: style.letterSpacing,
+    lineHeight: style.lineHeight,
+    transform: [
+      for (final t in transformSampleTimes(
+        clip.transform,
+        clip.durationUs,
+        fps,
+      ))
+        _sample(t, clip.transform.at(t), 0),
     ],
   );
 }

@@ -66,7 +66,13 @@ enum DockTool {
   volume(AppIcons.toolVolume),
 
   /// Delete.
-  delete(AppIcons.toolDelete);
+  delete(AppIcons.toolDelete),
+
+  /// Edit text content.
+  edit(AppIcons.toolEdit),
+
+  /// Text style (font, color, spacing).
+  style(AppIcons.toolStyle);
 
   new(this.icon);
 
@@ -98,6 +104,8 @@ enum DockTool {
     animation => l10n.toolAnimation,
     volume => l10n.toolVolume,
     delete => l10n.toolDelete,
+    edit => l10n.toolEdit,
+    style => l10n.toolStyle,
   };
 }
 
@@ -127,6 +135,15 @@ List<DockTool> dockToolsFor(TimelineSelection selection) => switch (selection) {
     DockTool.speed,
     DockTool.animation,
     DockTool.volume,
+    DockTool.delete,
+  ],
+  TextClipSelection() => const [
+    DockTool.back,
+    DockTool.edit,
+    DockTool.style,
+    DockTool.animation,
+    DockTool.split,
+    DockTool.duplicate,
     DockTool.delete,
   ],
   AudioSelection() => const [
@@ -345,6 +362,21 @@ class PropertiesPanel extends StatelessWidget {
             if (item.clip.id == clipId) {
               return (
                 item.clip.media.displayName ?? l10n.laneOverlay,
+                formatDurationUs(item.clip.durationUs),
+                true,
+              );
+            }
+          }
+        }
+        return (l10n.panelTitle, l10n.panelNothingSelected, false);
+      case TextClipSelection(:final trackId, :final clipId):
+        for (final track in project.textTracks) {
+          if (track.id != trackId) continue;
+          for (final item in track.items) {
+            if (item.clip.id == clipId) {
+              final line = item.clip.text.trim().split('\n').first.trim();
+              return (
+                line.isEmpty ? l10n.laneText : line,
                 formatDurationUs(item.clip.durationUs),
                 true,
               );

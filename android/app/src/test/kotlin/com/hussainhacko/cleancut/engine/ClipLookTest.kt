@@ -238,7 +238,7 @@ class ClipLookTest {
     @Test
     fun `items start where the previous ones end on the timeline`() {
         val plan = CompositionPlan.of(
-            CompositionSpec(listOf(clip("a", 4_000_000), clip("b", 2_000_000)), 1080, 1920, 30, backgroundSpec(), emptyList()),
+            CompositionSpec(listOf(clip("a", 4_000_000), clip("b", 2_000_000)), 1080, 1920, 30, backgroundSpec(), emptyList(), emptyList()),
         )
         assertEquals(listOf(0L, 2_000_000L), plan.timelineStartsUs)
     }
@@ -246,7 +246,7 @@ class ClipLookTest {
     @Test
     fun `looks do not change the structure key, media does`() {
         fun plan(style: ClipStyleSpec, background: BackgroundSpec, out: Long = 4_000_000) = CompositionPlan.of(
-            CompositionSpec(listOf(clip("a", out, style)), 1080, 1920, 30, background, emptyList()),
+            CompositionSpec(listOf(clip("a", out, style)), 1080, 1920, 30, background, emptyList(), emptyList()),
         )
         val base = plan(styleSpec(), backgroundSpec())
         val restyled = plan(

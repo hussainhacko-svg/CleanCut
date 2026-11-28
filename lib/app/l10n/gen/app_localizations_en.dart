@@ -739,4 +739,107 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get animationComboHint => 'Plays over the whole clip.';
+
+  @override
+  String get toolEdit => 'Edit';
+
+  @override
+  String get toolStyle => 'Style';
+
+  @override
+  String get laneText => 'Text';
+
+  @override
+  String get textDefaultContent => 'Add text';
+
+  @override
+  String get textEditHint => 'Type text...';
+
+  @override
+  String get textEditDone => 'Done';
+
+  @override
+  String get textStyleTitle => 'Text style';
+
+  @override
+  String get textTabFont => 'Font';
+
+  @override
+  String get textTabColor => 'Color';
+
+  @override
+  String get textTabSpacing => 'Spacing';
+
+  @override
+  String get textFontFilterAll => 'All';
+
+  @override
+  String get textFontFilterLatin => 'Latin';
+
+  @override
+  String get textFontFilterArabic => 'Arabic';
+
+  @override
+  String get textColorLabel => 'Color';
+
+  @override
+  String get textOpacityLabel => 'Opacity';
+
+  @override
+  String get textSizeLabel => 'Size';
+
+  @override
+  String get textLetterSpacingLabel => 'Letter';
+
+  @override
+  String get textLineHeightLabel => 'Line';
+
+  @override
+  String get textAlignmentLabel => 'Align';
+
+  @override
+  String get textAlignLeft => 'Left';
+
+  @override
+  String get textAlignCenter => 'Center';
+
+  @override
+  String get textAlignRight => 'Right';
+
+  @override
+  String get textBold => 'Bold';
+
+  @override
+  String get textItalic => 'Italic';
+
+  @override
+  String get textUnderline => 'Underline';
+
+  @override
+  String get textSplitOutside =>
+      'Move the playhead inside the text clip to split.';
+
+  @override
+  String textSizeValue(String value) {
+    return '$value';
+  }
+
+  @override
+  String textLetterSpacingValue(String value) {
+    return '$value';
+  }
+
+  @override
+  String textLineHeightValue(String value) {
+    return '$value×';
+  }
+
+  @override
+  String get textSizeInvalid => 'Enter a size from 2 to 35.';
+
+  @override
+  String get textLetterSpacingInvalid => 'Enter a value from -10 to 50.';
+
+  @override
+  String get textLineHeightInvalid => 'Enter a value from 0.8 to 2.5.';
 }

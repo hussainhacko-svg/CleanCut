@@ -81,12 +81,16 @@ enum ToolPanelKind {
 
   /// In / Out / Combo clip animation (Ken Burns, Phase 7B).
   animation,
+
+  /// Text font, color, spacing and alignment (Phase 8A).
+  textStyle,
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip); other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style panel follows taps between
+/// text clips; other selection changes close any open panel.
 @riverpod
 class OpenToolPanel extends _$OpenToolPanel {
   @override
@@ -97,7 +101,10 @@ class OpenToolPanel extends _$OpenToolPanel {
       } else if (prev != next &&
           !(state == ToolPanelKind.animation &&
               _isVisualClip(prev) &&
-              _isVisualClip(next))) {
+              _isVisualClip(next)) &&
+          !(state == ToolPanelKind.textStyle &&
+              prev is TextClipSelection &&
+              next is TextClipSelection)) {
         state = null;
       }
     });
@@ -114,6 +121,30 @@ class OpenToolPanel extends _$OpenToolPanel {
 
   /// Closes the open panel.
   void close() => state = null;
+}
+
+/// Id of the text clip currently being edited inline on the preview, or null.
+/// Automatically clears when the selection moves off that text clip.
+@riverpod
+class TextEditingClipId extends _$TextEditingClipId {
+  @override
+  String? build(String projectId) {
+    ref.listen(timelineSelectionControllerProvider(projectId), (_, next) {
+      if (state == null) return;
+      if (next is! TextClipSelection || next.clipId != state) {
+        state = null;
+      }
+    });
+    return null;
+  }
+
+  /// Opens inline editing for text clip [clipId].
+  // A method to match stop(); a setter would read oddly here.
+  // ignore: use_setters_to_change_properties
+  void start(String clipId) => state = clipId;
+
+  /// Closes inline editing.
+  void stop() => state = null;
 }
 
 /// Whether a project's preview is open full screen. The editor's own
