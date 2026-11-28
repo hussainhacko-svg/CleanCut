@@ -295,7 +295,7 @@ docs/PLAN.md, docs/DESIGN.md
 | Unused code & docs cleanup | done | `main` |
 | 7A — overlay layers (PiP photos & videos) | done | `main` (PR #19) |
 | 7B — clip animation (In / Out / Combo, Ken Burns) | done | `main` (PR #20) |
-| 8A — core text, basic style & Arabic fonts | PR open | `feat/phase-8a-core-text` |
+| 8A — core text, basic style & Arabic fonts | done | `main` (PR #21) |
 
 **Phase 8A handoff (Gemini, 2026-11-29, on `feat/phase-8a-core-text`):**
 owner chose a 3-part Phase 8 split (8A core text + basic style, 8B advanced
