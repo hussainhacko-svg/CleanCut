@@ -92,7 +92,9 @@ class Playback extends _$Playback {
         _setPosition(_withinDuration(e.positionUs));
       }),
       _engine.positions.listen((u) {
-        if (u.textureId == _id) _setPosition(_withinDuration(u.positionUs));
+        if (u.textureId != _id) return;
+        _setPosition(_withinDuration(u.positionUs));
+        _checkRangeEnd(u.positionUs);
       }),
       _engine.errors.listen((e) {
         if (e.textureId == _id) {
@@ -161,8 +163,44 @@ class Playback extends _$Playback {
     }
   }
 
+  /// Plays `[startUs, endUs]` once and pauses at [endUs] (an Animation
+  /// preset preview). Any user play, pause or seek cancels the auto-pause.
+  Future<void> playRange(int startUs, int endUs) async {
+    _cancelRange();
+    unawaited(_queueSeek(startUs));
+    if (!await _ready()) return;
+    await _seekLoop;
+    if (!ref.mounted) return;
+    _range = (start: startUs, end: endUs, entered: false);
+    await _engine.play();
+  }
+
+  /// The running [playRange] preview; `entered` turns true once the engine
+  /// reports a position inside it, so a stale position from before its seek
+  /// can't pause it before it has played.
+  ({int start, int end, bool entered})? _range;
+
+  void _cancelRange() => _range = null;
+
+  /// Pauses a running [playRange] once the engine, having played inside the
+  /// range, reports [positionUs] at or past its end.
+  void _checkRangeEnd(int positionUs) {
+    final range = _range;
+    if (range == null) return;
+    if (positionUs >= range.start && positionUs < range.end) {
+      if (!range.entered) {
+        _range = (start: range.start, end: range.end, entered: true);
+      }
+      return;
+    }
+    if (!range.entered || positionUs < range.end) return;
+    _range = null;
+    unawaited(_engine.pause());
+  }
+
   /// Plays, or pauses while playing.
   Future<void> togglePlay() async {
+    _cancelRange();
     if (!await _ready()) return;
     await _seekLoop;
     if (!ref.mounted) return;
@@ -171,6 +209,7 @@ class Playback extends _$Playback {
 
   /// Starts playback, after any seek still in flight has been sent.
   Future<void> play() async {
+    _cancelRange();
     if (!await _ready()) return;
     await _seekLoop;
     if (ref.mounted) await _engine.play();
@@ -178,6 +217,7 @@ class Playback extends _$Playback {
 
   /// Pauses playback.
   Future<void> pause() async {
+    _cancelRange();
     if (await _ready()) await _engine.pause();
   }
 
@@ -197,6 +237,11 @@ class Playback extends _$Playback {
   /// While a seek is in flight only the latest target is kept, so a fast
   /// scrub never queues up stale seeks.
   Future<void> seekTo(int positionUs) {
+    _cancelRange();
+    return _queueSeek(positionUs);
+  }
+
+  Future<void> _queueSeek(int positionUs) {
     final maxUs = _knownDurationUs ?? state.durationUs;
     final clamped = positionUs.clamp(0, maxUs);
     _setPosition(clamped);

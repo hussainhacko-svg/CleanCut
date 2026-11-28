@@ -233,20 +233,23 @@ abstract class _$TimelineSelectionController
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; other selection changes close
-/// any open panel.
+/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// when the selection moves to another main or overlay clip (CapCut-style,
+/// it follows the tapped clip); other selection changes close any open panel.
 
 @ProviderFor(OpenToolPanel)
 final openToolPanelProvider = OpenToolPanelFamily._();
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; other selection changes close
-/// any open panel.
+/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// when the selection moves to another main or overlay clip (CapCut-style,
+/// it follows the tapped clip); other selection changes close any open panel.
 final class OpenToolPanelProvider
     extends $NotifierProvider<OpenToolPanel, ToolPanelKind?> {
   /// The tool panel open in a project's editor, if any. Selecting a transition
-  /// boundary opens [ToolPanelKind.transition]; other selection changes close
-  /// any open panel.
+  /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+  /// when the selection moves to another main or overlay clip (CapCut-style,
+  /// it follows the tapped clip); other selection changes close any open panel.
   OpenToolPanelProvider._({
     required OpenToolPanelFamily super.from,
     required String super.argument,
@@ -291,11 +294,12 @@ final class OpenToolPanelProvider
   }
 }
 
-String _$openToolPanelHash() => r'f3cf2ddb29f11bd6fec7fe480c3f2277f4468cc6';
+String _$openToolPanelHash() => r'63722206166bf9ad578dab6a91ce70b987e4f523';
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; other selection changes close
-/// any open panel.
+/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// when the selection moves to another main or overlay clip (CapCut-style,
+/// it follows the tapped clip); other selection changes close any open panel.
 
 final class OpenToolPanelFamily extends $Family
     with
@@ -316,8 +320,9 @@ final class OpenToolPanelFamily extends $Family
       );
 
   /// The tool panel open in a project's editor, if any. Selecting a transition
-  /// boundary opens [ToolPanelKind.transition]; other selection changes close
-  /// any open panel.
+  /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+  /// when the selection moves to another main or overlay clip (CapCut-style,
+  /// it follows the tapped clip); other selection changes close any open panel.
 
   OpenToolPanelProvider call(String projectId) =>
       OpenToolPanelProvider._(argument: projectId, from: this);
@@ -327,8 +332,9 @@ final class OpenToolPanelFamily extends $Family
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; other selection changes close
-/// any open panel.
+/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// when the selection moves to another main or overlay clip (CapCut-style,
+/// it follows the tapped clip); other selection changes close any open panel.
 
 abstract class _$OpenToolPanel extends $Notifier<ToolPanelKind?> {
   late final _$args = ref.$arg as String;

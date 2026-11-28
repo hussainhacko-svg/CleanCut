@@ -35,6 +35,43 @@ void main() {
 
     PlaybackState state() => container.read(playbackProvider('p1'));
 
+    test(
+      'playRange plays once and pauses at its end; a seek cancels it',
+      () async {
+        final playback = await start();
+        await playback.load(project(mainSeconds: [6]));
+        await playback.playRange(1000000, 2000000);
+        expect(engine.seeks.last, 1000000);
+        expect(engine.calls.last, 'play');
+        engine.emitPosition(1500000);
+        expect(engine.calls.last, 'play');
+        engine.emitPosition(2000000);
+        expect(engine.calls.last, 'pause');
+        // Only once: later positions don't pause again.
+        engine.calls.clear();
+        engine.emitPosition(2500000);
+        expect(engine.calls, isEmpty);
+
+        // A stale position from before the seek (past the end) doesn't stop
+        // the preview before it has played.
+        engine.calls.clear();
+        await playback.playRange(0, 500000);
+        engine.emitPosition(6000000);
+        expect(engine.calls, isNot(contains('pause')));
+        engine
+          ..emitPosition(100000)
+          ..emitPosition(500000);
+        expect(engine.calls.last, 'pause');
+
+        // A user seek mid-preview cancels the auto-pause.
+        await playback.playRange(0, 1000000);
+        await playback.seekTo(3000000);
+        engine.calls.clear();
+        engine.emitPosition(3500000);
+        expect(engine.calls, isEmpty);
+      },
+    );
+
     test('creates the preview and exposes its texture', () async {
       await start();
       expect(engine.calls, ['create']);

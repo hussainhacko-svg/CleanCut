@@ -152,6 +152,18 @@ Tools whose phase hasn't shipped show "Coming in a later update." All icons come
   - **Apply to all** (when ≥ 3 clips exist; at the end of the category-tabs row so the panel fits the phone sheet without scrolling) copies the active transition (or clears all) across every cut in one undo step; **Reset** removes the transition on the selected boundary.
 - **Adaptive `⧓` tap targets:** each marker uses a 48dp tall target whose horizontal reach into each neighbor is full 24dp (48dp total) on clips ≥ 48dp wide and shrinks to 30% on short clips (0dp below 8dp) so short clips stay tappable; markers on a selected clip's own edges yield to trim handles, so while either neighbouring clip is selected its marker shows but can't be tapped (deselect the clip, or tap empty timeline, to reach it). Active transitions tint the `⧓` badge and show an accent overlap bar along the bottom edge of the strip.
 
+### Animation panel (Phase 7B)
+
+No Clipcraft frame covers this panel; it reuses the Transition panel's patterns (owner decision: CapCut-style animation, layered on the clip rather than written as keyframes).
+
+- The dock's **Animation** tool (main-track and overlay clips) opens `AnimationPanel`:
+  - **Tabs (`PanelTabs`):** `In` (entrance at the clip start), `Out` (exit at the clip end), `Combo` (whole clip). The panel opens on Combo when the clip has one, otherwise on In (or Out when only Out is set).
+  - **Preset strip:** `None` + tiles with vector glyphs. In/Out: Fade, Zoom in, Zoom out, Slide left/right/up/down, Spin. Combo: Ken Burns in/out, Pan left/right/up/down, Drift. Choosing a Combo clears In and Out; choosing In or Out clears the Combo.
+  - **Duration (`GradientSliderRow`, In/Out only):** `0.1 s` up to the clip length minus the other phase (default `0.5 s`, haptic snap there, tap-to-type seconds). Combo shows "Plays over the whole clip." instead.
+  - Tapping a preset plays that part of the clip once (`Playback.playRange`) and pauses at its end; any play, pause or seek cancels the auto-pause. **Reset** removes the whole animation.
+- The animation sits on top of the clip's transform and keyframes (offsets add, scale and opacity multiply) and adapts to the clip length: a trim shorter than In + Out shrinks both proportionally; a split keeps In on the left part, Out on the right, and the Combo on both.
+- Timeline: animated clips show thin accent bars along the bottom of the pill where In/Out play, or across the whole pill for a Combo.
+
 ### Timeline
 
 - Ruler: labels every major step (5 s at the default zoom of 22.8 px/s) in 12px at 50% white, 4 dots between labels. Steps adapt to zoom so labels stay ≥ 90px apart.

@@ -3,10 +3,13 @@
 /// keyframes, border and background.
 library;
 
+import 'dart:math' as math;
+
 import 'package:cleancut/features/projects/domain/history/edit_command.dart';
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
 import 'package:cleancut/features/projects/domain/model/canvas_background.dart';
 import 'package:cleancut/features/projects/domain/model/clip.dart';
+import 'package:cleancut/features/projects/domain/model/clip_animation.dart';
 import 'package:cleancut/features/projects/domain/model/clip_color.dart';
 import 'package:cleancut/features/projects/domain/model/clip_effects.dart';
 import 'package:cleancut/features/projects/domain/model/clip_style.dart';
@@ -538,6 +541,47 @@ final class ToggleClipMaskKeyframeCommand extends EditCommand {
         _clampToClip(c, atUs),
         toleranceUs: keyframeToleranceUs(project),
       ),
+    );
+  });
+}
+
+/// Sets the In / Out / Combo animation of clip [clipId] (Phase 7B).
+///
+/// In and Out lengths are clamped to at least
+/// [AnimationLimits.minDurationUs] and at most the clip's length (a pair
+/// longer than the clip still plays, shrunk in proportion; see
+/// `ClipAnimation.playedDurations`). Preset taps and typed values pass
+/// `coalesce: false`; duration drags coalesce and seal on release.
+final class SetClipAnimationCommand extends EditCommand {
+  /// Creates the command.
+  const new(this.clipId, this.animation, {this.coalesce = false});
+
+  /// Target clip.
+  final String clipId;
+
+  /// The new animation; [ClipAnimation.none] removes it.
+  final ClipAnimation animation;
+
+  /// Whether consecutive animation edits of this clip merge into one step.
+  final bool coalesce;
+
+  @override
+  Object? get coalesceKey =>
+      coalesce ? (SetClipAnimationCommand, clipId) : null;
+
+  @override
+  Project apply(Project project) => _updateClip(project, clipId, (c) {
+    TimedMotion? clamp(TimedMotion? m) => m?.copyWith(
+      durationUs: m.durationUs.clamp(
+        AnimationLimits.minDurationUs,
+        math.max(AnimationLimits.minDurationUs, c.durationUs),
+      ),
+    );
+    final a = animation;
+    return c.copyWith(
+      animation: a.combo != null
+          ? ClipAnimation(combo: a.combo)
+          : ClipAnimation(intro: clamp(a.intro), outro: clamp(a.outro)),
     );
   });
 }

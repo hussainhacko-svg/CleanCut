@@ -78,11 +78,15 @@ enum ToolPanelKind {
 
   /// Transition between two adjacent main-track clips.
   transition,
+
+  /// In / Out / Combo clip animation (Ken Burns, Phase 7B).
+  animation,
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; other selection changes close
-/// any open panel.
+/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// when the selection moves to another main or overlay clip (CapCut-style,
+/// it follows the tapped clip); other selection changes close any open panel.
 @riverpod
 class OpenToolPanel extends _$OpenToolPanel {
   @override
@@ -90,12 +94,18 @@ class OpenToolPanel extends _$OpenToolPanel {
     ref.listen(timelineSelectionControllerProvider(projectId), (prev, next) {
       if (next is TransitionSelection) {
         state = ToolPanelKind.transition;
-      } else if (prev != next) {
+      } else if (prev != next &&
+          !(state == ToolPanelKind.animation &&
+              _isVisualClip(prev) &&
+              _isVisualClip(next))) {
         state = null;
       }
     });
     return null;
   }
+
+  static bool _isVisualClip(TimelineSelection? s) =>
+      s is MainClipSelection || s is OverlaySelection;
 
   /// Opens [panel].
   // A method to match close(); a setter would read oddly here.

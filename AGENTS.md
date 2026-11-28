@@ -76,7 +76,7 @@ lib/
                                 # clip_transform, clip_style, clip_color, clip_effects,
                                 # canvas_background, keyframe, animatable, easing,
                                 # retiming, crop_editing, transform_editing, mask_editing,
-                                # clip_transition
+                                # clip_transition, clip_animation
         commands/               # clip_, project_, style_, transition_commands (EditCommands)
         history/                # EditCommand + History (undo/redo, coalescing)
         timeline/               # ruler, scale, snapping, reorder, selection
@@ -101,7 +101,7 @@ lib/
                                 # speed_panel, speed_scale, curve_widgets,
                                 # crop_panel, transform_panel, ratio_panel,
                                 # filters_panel, adjust_panel, blur_panel, mask_panel,
-                                # transition_panel
+                                # transition_panel, animation_panel
     settings/                   # domain/app_settings, data/file_settings_repository,
                                 # presentation/settings_screen + providers
 pigeons/                        # bridge definitions (source of truth)
@@ -152,9 +152,9 @@ docs/PLAN.md, docs/DESIGN.md
   points over source progress (0–1), monotone cubic in log-speed space;
   model and engine both use the same **64 constant-speed steps**. Trim
   stretches a curve; split divides it (each half resampled from the original).
-- **Schema:** `Project.currentSchemaVersion` is **6** (v2 speed curves, v3
+- **Schema:** `Project.currentSchemaVersion` is **7** (v2 speed curves, v3
   crop/border/background/keyframes, v4 filter/adjustments, v5 blur/mask,
-  v6 main-track transitions). Any
+  v6 main-track transitions, v7 clip animation). Any
   format change bumps it with a migration in `project_codec.dart` and a
   migration test.
 - Minimum clip length is 0.1 s.
@@ -293,10 +293,35 @@ docs/PLAN.md, docs/DESIGN.md
 | 6B — blur & mask | done | `main` (PR #16) |
 | 6C — transitions | done | `main` (PR #17) |
 | Unused code & docs cleanup | done | `main` |
-| 7A — overlay layers (PiP photos & videos) | in review (PR) | `feat/phase-7a-overlays` |
-| 7B — photo motion (Ken Burns) | next | — |
+| 7A — overlay layers (PiP photos & videos) | done | `main` (PR #19) |
+| 7B — clip animation (In / Out / Combo, Ken Burns) | PR open | `feat/phase-7b-clip-animation` |
 
-**Phase 7A handoff:** implemented overlay (PiP) layers end-to-end on
+**Phase 7B handoff (Claude, 2026-11-29, PR open from
+`feat/phase-7b-clip-animation`):** owner chose a CapCut-style animation
+layer instead of baked keyframes. `ClipAnimation` (`clip_animation.dart`:
+In / Out `TimedMotion`, or a whole-clip `ComboMotion` incl. Ken Burns, pans,
+drift) on `Clip.animation`, schema v7; `SetClipAnimationCommand`; split keeps
+In left / Out right / Combo both; In + Out longer than the clip shrink
+proportionally. `composition_mapper` applies it to every transform sample
+(per-frame samples in active ranges), so no Kotlin/Pigeon change.
+`AnimationPanel` on the dock's Animation tool, `Playback.playRange` preset
+preview (auto-pause only after a position inside the range, so a stale
+pre-seek position can't stop it), and accent bars on animated clip pills.
+Emulator (`-gpu host`) passed on a still: slide In starts off-screen, lands
+at rest, preview pauses at the end; Ken Burns preview played the clip and
+paused at its end. On the sparse-keyframe test video at 2× the first ~0.5 s
+after a seek shows a stale frame (decoder catch-up, same with plain Play),
+so short In previews on that file look frozen — not an animation bug.
+Claude emulator pass (2026-11-29, fresh 1:1 project): Zoom In, Slide-left
+Out, Ken Burns, undo/redo and reopen all OK. Fixes from it: the panel keeps
+one height in every tab/preset state (48 dp footer), and the Animation panel
+stays open and follows a tap on another main/overlay clip (other panels
+still close; `OpenToolPanel`). Both emulator-verified, with tests. Also
+`MainActivity` turns off the FlutterView's default focus highlight (a green
+ring around the whole app after any key input; emulator-verified).
+All checks green at commit; owner merges.
+
+**Phase 7A handoff (merged):** implemented overlay (PiP) layers end-to-end on
 `feat/phase-7a-overlays` (PR open): Pigeon `OverlayTrackSpec` /
 `PlacedClipSpec` / `ClipSpec.muted`, `CompositionPlan` & `Media3Composer`
 multi-sequence compositing (overlay sequences frontmost, `ClipRenderEffect`

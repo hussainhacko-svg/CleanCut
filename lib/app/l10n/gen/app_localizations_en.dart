@@ -671,4 +671,72 @@ class AppLocalizationsEn extends AppLocalizations {
   String timelineTransitionBetween(int first, int second) {
     return 'Transition between clips $first and $second';
   }
+
+  @override
+  String get animationTabIn => 'In';
+
+  @override
+  String get animationTabOut => 'Out';
+
+  @override
+  String get animationTabCombo => 'Combo';
+
+  @override
+  String get animationNone => 'None';
+
+  @override
+  String get animationFade => 'Fade';
+
+  @override
+  String get animationZoomIn => 'Zoom in';
+
+  @override
+  String get animationZoomOut => 'Zoom out';
+
+  @override
+  String get animationSlideLeft => 'Slide left';
+
+  @override
+  String get animationSlideRight => 'Slide right';
+
+  @override
+  String get animationSlideUp => 'Slide up';
+
+  @override
+  String get animationSlideDown => 'Slide down';
+
+  @override
+  String get animationSpin => 'Spin';
+
+  @override
+  String get animationKenBurnsIn => 'Ken Burns in';
+
+  @override
+  String get animationKenBurnsOut => 'Ken Burns out';
+
+  @override
+  String get animationPanLeft => 'Pan left';
+
+  @override
+  String get animationPanRight => 'Pan right';
+
+  @override
+  String get animationPanUp => 'Pan up';
+
+  @override
+  String get animationPanDown => 'Pan down';
+
+  @override
+  String get animationRotateDrift => 'Drift';
+
+  @override
+  String get animationDuration => 'Duration';
+
+  @override
+  String animationDurationValue(String seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get animationComboHint => 'Plays over the whole clip.';
 }

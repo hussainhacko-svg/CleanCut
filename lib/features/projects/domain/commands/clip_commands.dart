@@ -129,7 +129,9 @@ int clampTrimEnd(Clip clip, int sourceOutUs) {
 /// The first part keeps its id; the second gets [newId]'s id and is placed
 /// right after it. Keyframes are partitioned at the cut, each half pinning
 /// the value at the cut; a speed curve is divided the same way (owner
-/// decision), each half stretched back over its part. Both parts must be at
+/// decision), each half stretched back over its part. The In animation
+/// stays on the first part, the Out animation moves to the second, and a
+/// Combo runs on both. Both parts must be at
 /// least [minClipDurationUs] long, so a split right at a clip edge is rejected.
 final class SplitClipCommand extends EditCommand {
   /// Creates the command.
@@ -166,6 +168,7 @@ final class SplitClipCommand extends EditCommand {
       transform: clip.transform.clipped(offset),
       blur: clipKeyframes(clip.blur, offset, lerpDouble),
       mask: clip.mask?.clipped(offset),
+      animation: clip.animation.forLeftPart,
     );
     final second = clip.copyWith(
       id: newId(),
@@ -174,6 +177,7 @@ final class SplitClipCommand extends EditCommand {
       transform: clip.transform.shifted(-offset),
       blur: shiftKeyframes(clip.blur, -offset, lerpDouble),
       mask: clip.mask?.shifted(-offset),
+      animation: clip.animation.forRightPart,
     );
 
     if (loc.isOverlay) {

@@ -1305,6 +1305,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Transition between clips {first} and {second}'**
   String timelineTransitionBetween(int first, int second);
+
+  /// Animation panel tab: entrance animation at the clip start.
+  ///
+  /// In en, this message translates to:
+  /// **'In'**
+  String get animationTabIn;
+
+  /// Animation panel tab: exit animation at the clip end.
+  ///
+  /// In en, this message translates to:
+  /// **'Out'**
+  String get animationTabOut;
+
+  /// Animation panel tab: motion over the whole clip (Ken Burns, pans).
+  ///
+  /// In en, this message translates to:
+  /// **'Combo'**
+  String get animationTabCombo;
+
+  /// No description provided for @animationNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get animationNone;
+
+  /// No description provided for @animationFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get animationFade;
+
+  /// No description provided for @animationZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get animationZoomIn;
+
+  /// No description provided for @animationZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get animationZoomOut;
+
+  /// No description provided for @animationSlideLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide left'**
+  String get animationSlideLeft;
+
+  /// No description provided for @animationSlideRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide right'**
+  String get animationSlideRight;
+
+  /// No description provided for @animationSlideUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide up'**
+  String get animationSlideUp;
+
+  /// No description provided for @animationSlideDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide down'**
+  String get animationSlideDown;
+
+  /// No description provided for @animationSpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Spin'**
+  String get animationSpin;
+
+  /// No description provided for @animationKenBurnsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Ken Burns in'**
+  String get animationKenBurnsIn;
+
+  /// No description provided for @animationKenBurnsOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Ken Burns out'**
+  String get animationKenBurnsOut;
+
+  /// No description provided for @animationPanLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Pan left'**
+  String get animationPanLeft;
+
+  /// No description provided for @animationPanRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Pan right'**
+  String get animationPanRight;
+
+  /// No description provided for @animationPanUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Pan up'**
+  String get animationPanUp;
+
+  /// No description provided for @animationPanDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Pan down'**
+  String get animationPanDown;
+
+  /// Combo animation: the picture slowly rotates a few degrees.
+  ///
+  /// In en, this message translates to:
+  /// **'Drift'**
+  String get animationRotateDrift;
+
+  /// No description provided for @animationDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get animationDuration;
+
+  /// An In or Out animation length in seconds, e.g. 0.5s.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String animationDurationValue(String seconds);
+
+  /// Shown under the Combo presets instead of a duration slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays over the whole clip.'**
+  String get animationComboHint;
 }
 
 class _AppLocalizationsDelegate

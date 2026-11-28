@@ -1121,12 +1121,20 @@ class _TimelineContent extends ConsumerWidget {
                 overlayGestures.onMoveStart(track.id, itemIndex),
             onLongPressMove: overlayGestures.onMoveUpdate,
             onLongPressEnd: overlayGestures.onMoveEnd,
-            overlay: keyframeTimes.isEmpty
+            overlay: keyframeTimes.isEmpty && shownClip.animation.isNone
                 ? null
-                : ClipKeyframeMarkers(
-                    timesUs: keyframeTimes,
-                    clipDurationUs: shownClip.durationUs,
-                    scale: scale,
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (!shownClip.animation.isNone)
+                        ClipAnimationBands(clip: shownClip, scale: scale),
+                      if (keyframeTimes.isNotEmpty)
+                        ClipKeyframeMarkers(
+                          timesUs: keyframeTimes,
+                          clipDurationUs: shownClip.durationUs,
+                          scale: scale,
+                        ),
+                    ],
                   ),
           ),
         );
@@ -1678,6 +1686,14 @@ class MainClipView extends StatelessWidget {
               child: _Handle(color: colors.video),
             ),
         ],
+        if (!clip.animation.isNone)
+          Positioned.fill(
+            child: ClipAnimationBands(
+              clip: clip,
+              scale: scale,
+              leadInUs: visualLeadInUs,
+            ),
+          ),
         if (keyframeTimes.isNotEmpty)
           Positioned.fill(
             child: ClipKeyframeMarkers(
@@ -1788,6 +1804,94 @@ class ClipKeyframeMarkers extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Thin accent bars along the bottom of a clip pill showing where its In and
+/// Out animations play, or one bar across the whole pill for a Combo.
+class ClipAnimationBands extends StatelessWidget {
+  /// Creates the bands.
+  const new({
+    required this.clip,
+    required this.scale,
+    this.leadInUs = 0,
+    super.key,
+  });
+
+  /// The animated clip.
+  final Clip clip;
+
+  /// Current timeline zoom scale.
+  final TimelineScale scale;
+
+  /// Leading clip µs tucked behind an incoming transition overlap.
+  final int leadInUs;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: CustomPaint(
+      painter: _ClipAnimationBandsPainter(
+        ranges: clip.animation.activeRanges(clip.durationUs),
+        scale: scale,
+        leadInUs: leadInUs,
+        gradient: AccentGradient.of(context),
+      ),
+    ),
+  );
+}
+
+class _ClipAnimationBandsPainter extends CustomPainter {
+  new({
+    required this.ranges,
+    required this.scale,
+    required this.leadInUs,
+    required this.gradient,
+  });
+
+  final List<(int, int)> ranges;
+  final TimelineScale scale;
+  final int leadInUs;
+  final AccentGradient gradient;
+
+  static const double _height = 3;
+  static const double _inset = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final top = size.height - _inset - _height;
+    for (final (start, end) in ranges) {
+      final left = scale.toPx(start - leadInUs).clamp(_inset, size.width);
+      final right = (scale.toPx(end - leadInUs) - TimelineMetrics.clipGap)
+          .clamp(_inset, size.width - _inset);
+      if (right - left < 1) continue;
+      final rect = RRect.fromLTRBR(
+        left,
+        top,
+        right,
+        top + _height,
+        const Radius.circular(_height / 2),
+      );
+      canvas.drawRRect(
+        rect,
+        Paint()..shader = gradient.linear.createShader(rect.outerRect),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ClipAnimationBandsPainter old) =>
+      !_sameRanges(old.ranges, ranges) ||
+      old.scale != scale ||
+      old.leadInUs != leadInUs ||
+      old.gradient != gradient;
+
+  static bool _sameRanges(List<(int, int)> a, List<(int, int)> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 }
 
