@@ -38,7 +38,8 @@ abstract class Project with _$Project {
   /// 4: clips may have `filter` and `adjustments` (Phase 6A).
   /// 5: clips may have `blur` and `mask` (Phase 6B).
   /// 6: `mainTrack` may have `transitions` between clips (Phase 6C).
-  static const int currentSchemaVersion = 6;
+  /// 7: clips may have an `animation` (In / Out / Combo, Phase 7B).
+  static const int currentSchemaVersion = 7;
 
   /// Length of the whole edit: the end of the latest track.
   int get durationUs {

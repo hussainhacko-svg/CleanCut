@@ -14,6 +14,7 @@ import 'package:cleancut/features/projects/domain/history/edit_command.dart';
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
 import 'package:cleancut/features/projects/domain/model/canvas_background.dart';
 import 'package:cleancut/features/projects/domain/model/clip.dart';
+import 'package:cleancut/features/projects/domain/model/clip_animation.dart';
 import 'package:cleancut/features/projects/domain/model/clip_effects.dart';
 import 'package:cleancut/features/projects/domain/model/clip_style.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transform.dart';
@@ -30,6 +31,7 @@ import 'package:cleancut/features/projects/presentation/editor/overlays/crop_ove
 import 'package:cleancut/features/projects/presentation/editor/overlays/mask_overlay.dart';
 import 'package:cleancut/features/projects/presentation/editor/overlays/transform_gizmo.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/adjust_panel.dart';
+import 'package:cleancut/features/projects/presentation/editor/panels/animation_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/blur_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/crop_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/filters_panel.dart';
@@ -251,7 +253,8 @@ class _Editor extends ConsumerWidget {
           DockTool.filters ||
           DockTool.adjust ||
           DockTool.blur ||
-          DockTool.mask:
+          DockTool.mask ||
+          DockTool.animation:
         final selection = ref.read(
           timelineSelectionControllerProvider(projectId),
         );
@@ -270,7 +273,6 @@ class _Editor extends ConsumerWidget {
           DockTool.voice ||
           DockTool.text ||
           DockTool.effect ||
-          DockTool.animation ||
           DockTool.volume:
         _soon(messenger, l10n);
     }
@@ -360,6 +362,10 @@ class _Editor extends ConsumerWidget {
         ref
             .read(openToolPanelProvider(projectId).notifier)
             .open(ToolPanelKind.mask);
+      case DockTool.animation:
+        ref
+            .read(openToolPanelProvider(projectId).notifier)
+            .open(ToolPanelKind.animation);
       // Only clip tools are routed here.
       case _:
         _soon(messenger, l10n);
@@ -439,6 +445,11 @@ class _Editor extends ConsumerWidget {
         clip: clip,
         clipStartUs: clipStartUs,
         keyframeToleranceUs: keyframeToleranceUs(project),
+      ),
+      ToolPanelKind.animation => _ClipAnimationPanel(
+        projectId: projectId,
+        clip: clip,
+        clipStartUs: clipStartUs,
       ),
       ToolPanelKind.ratio ||
       ToolPanelKind.transition => const SizedBox.shrink(),
@@ -1224,6 +1235,61 @@ class _ClipBlurPanelState extends ConsumerState<_ClipBlurPanel> {
         ),
       ),
       onClose: ref.read(openToolPanelProvider(widget.projectId).notifier).close,
+    );
+  }
+}
+
+/// [AnimationPanel] bound to [clip]: preset taps, typed durations and Reset
+/// are discrete undo steps; duration drags coalesce and seal on release. A
+/// preset tap plays its part of the clip once.
+class _ClipAnimationPanel extends ConsumerWidget {
+  const new({
+    required this.projectId,
+    required this.clip,
+    required this.clipStartUs,
+  });
+
+  final String projectId;
+  final Clip clip;
+  final int clipStartUs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.read(projectSessionProvider(projectId).notifier);
+    final playback = ref.read(playbackProvider(projectId).notifier);
+    return AnimationPanel(
+      // The panel follows clip switches; a fresh state per clip opens on
+      // that clip's tab.
+      key: ValueKey(clip.id),
+      animation: clip.animation,
+      clipDurationUs: clip.durationUs,
+      onSet: (next) => session
+        ..apply(SetClipAnimationCommand(clip.id, next))
+        ..seal(),
+      onDrag: (next) =>
+          session.apply(SetClipAnimationCommand(clip.id, next, coalesce: true)),
+      onDragEnd: session.seal,
+      onPreview: (phase) {
+        // Read the clip back after the edit: its animation just changed.
+        final project = ref
+            .read(projectSessionProvider(projectId))
+            .value
+            ?.history
+            .present;
+        final loc = project == null ? null : locateClip(project, clip.id);
+        if (loc == null) return;
+        final d = loc.clip.animation.playedDurations(loc.clip.durationUs);
+        final (from, to) = switch (phase) {
+          AnimationPhase.intro => (0, d.intro),
+          AnimationPhase.outro => (
+            loc.clip.durationUs - d.outro,
+            loc.clip.durationUs,
+          ),
+          AnimationPhase.combo => (0, loc.clip.durationUs),
+        };
+        unawaited(playback.playRange(loc.startUs + from, loc.startUs + to));
+      },
+      onClose: ref.read(openToolPanelProvider(projectId).notifier).close,
     );
   }
 }

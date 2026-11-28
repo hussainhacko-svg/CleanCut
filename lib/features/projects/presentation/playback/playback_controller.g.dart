@@ -107,7 +107,7 @@ final class PlaybackProvider
   }
 }
 
-String _$playbackHash() => r'0aa94cfcd2e815bd155ffc491d7c67275accdbff';
+String _$playbackHash() => r'4b0c704b0431028c661d387f12023c0b1034ecf3';
 
 /// Drives the preview player of one open project.
 

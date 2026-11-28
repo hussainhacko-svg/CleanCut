@@ -41,6 +41,9 @@ _Clip _$ClipFromJson(Map<String, dynamic> json) => _Clip(
   mask: json['mask'] == null
       ? null
       : ClipMask.fromJson(json['mask'] as Map<String, dynamic>),
+  animation: json['animation'] == null
+      ? ClipAnimation.none
+      : ClipAnimation.fromJson(json['animation'] as Map<String, dynamic>),
   volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
   muted: json['muted'] as bool? ?? false,
 );
@@ -61,6 +64,7 @@ Map<String, dynamic> _$ClipToJson(_Clip instance) => <String, dynamic>{
   'adjustments': instance.adjustments.toJson(),
   'blur': const AnimatableDoubleConverter().toJson(instance.blur),
   'mask': instance.mask?.toJson(),
+  'animation': instance.animation.toJson(),
   'volume': instance.volume,
   'muted': instance.muted,
 };

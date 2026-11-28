@@ -1,4 +1,5 @@
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
+import 'package:cleancut/features/projects/domain/model/clip_animation.dart';
 import 'package:cleancut/features/projects/domain/model/clip_color.dart';
 import 'package:cleancut/features/projects/domain/model/clip_effects.dart';
 import 'package:cleancut/features/projects/domain/model/clip_style.dart';
@@ -52,6 +53,7 @@ abstract class Clip with _$Clip {
     @Default(Animatable<double>.constant(0))
     Animatable<double> blur,
     ClipMask? mask,
+    @Default(ClipAnimation.none) ClipAnimation animation,
     @Default(1.0) double volume,
     @Default(false) bool muted,
   }) = _Clip;
@@ -151,6 +153,7 @@ abstract class Clip with _$Clip {
       for (final problem in m.validate()) 'mask: $problem',
     ],
     for (final problem in transform.validate()) 'transform: $problem',
+    for (final problem in animation.validate()) 'animation: $problem',
     if (volume < 0) 'volume < 0',
     if (media.kind == MediaKind.audio) 'audio media in a visual clip',
   ];

@@ -39,7 +39,7 @@ Touch-first video editor for Android phones and tablets, built with Flutter (UI)
 | **Mask** | `Mask(shape: linear/mirror/circle/rect/heart/star, center, size, rotation, feather, invert)` | Custom GL shader (SDF masks with feather) |
 | **Adding audio** | `AudioTrack` → `AudioClip(volume, fadeIn, fadeOut, speed)`; extract audio from video; per-clip mute | Extra `EditedMediaItemSequence` (audio only), `VolumeAudioProcessor`/custom gain envelope |
 | **Adding photo** | `ImageClip(duration)` on main or overlay track | `MediaItem` image + `setImageDurationMs` / frame rate |
-| **Photo motion** | `MotionPreset` (Ken Burns zoom in/out, pan L/R/U/D, rotate drift) → generates `Transform` keyframes | Time-varying `MatrixTransformation` |
+| **Photo motion / Animation** | `ClipAnimation` (CapCut-style In / Out / Combo; Combo = Ken Burns zoom in/out, pan L/R/U/D, rotate drift) layered on top of the clip transform (owner decision: not baked into keyframes) | Sampled per frame into the clip's transform samples (`composition_mapper`), so no native change |
 | **Text motion** | `TextAnimation(in, out, loop)` presets: fade, typewriter, slide, pop, bounce, wave, blur-in; duration per phase | `OverlayEffect` with a time-varying `TextureOverlay`; text rasterized via `Canvas`/`StaticLayout` per frame, cached |
 | **Text styles** | `TextStyleSpec(font, size, color, gradient, stroke, shadow, background box + radius, letter/line spacing, alignment, bold/italic/underline)` + saved style presets | Android `StaticLayout` + `Paint` rendering to bitmap |
 
@@ -194,7 +194,7 @@ Each phase ends with a working, tested build and a tag `v0.<phase>.0`.
 ### Phase 7 — Photos & layers
 - [ ] Image clips on main track (default 3s) and overlay tracks (PiP)
 - [ ] Overlay video layers with blend opacity
-- [ ] Photo motion presets (Ken Burns) generating editable keyframes
+- [x] Clip animation: In / Out / Combo presets incl. Ken Burns (CapCut-style layer over the transform; owner changed from baked keyframes)
 
 ### Phase 8 — Text
 - [ ] Text clips on text lane; on-preview editing, drag/scale/rotate

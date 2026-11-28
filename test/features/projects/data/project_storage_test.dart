@@ -62,9 +62,9 @@ void main() {
     });
 
     test('runs migrations in order up to the current version', () {
-      // Simulates a future schema 7 whose project name moved twice.
+      // Simulates a future schema 8 whose project name moved twice.
       final migrating = ProjectCodec(
-        currentVersion: 7,
+        currentVersion: 8,
         migrations: {
           1: (json) => {...json, 'title': json['label']},
           2: (json) => {...json, 'name': json['title']},
@@ -72,6 +72,7 @@ void main() {
           4: (json) => json,
           5: (json) => json,
           6: (json) => json,
+          7: (json) => json,
         },
       );
       final v1 = project().toJson()
@@ -79,7 +80,7 @@ void main() {
         ..['label'] = 'Old'
         ..['schemaVersion'] = 1;
       final migrated = migrating.migrate(v1);
-      expect(migrated['schemaVersion'], 7);
+      expect(migrated['schemaVersion'], 8);
       expect(migrated['name'], 'Old');
     });
 

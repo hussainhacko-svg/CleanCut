@@ -93,6 +93,9 @@ const Map<int, JsonMigration> projectMigrations = {
   // 5 -> 6: mainTrack gained `transitions` (default empty map), so v5 files
   // need no change.
   5: _addTransitions,
+  // 6 -> 7: clips gained `animation` (default none), so v6 files need no
+  // change.
+  6: _addClipAnimation,
 };
 
 Map<String, dynamic> _addSpeedCurves(Map<String, dynamic> json) => json;
@@ -102,6 +105,8 @@ Map<String, dynamic> _addClipColor(Map<String, dynamic> json) => json;
 Map<String, dynamic> _addBlurAndMask(Map<String, dynamic> json) => json;
 
 Map<String, dynamic> _addTransitions(Map<String, dynamic> json) => json;
+
+Map<String, dynamic> _addClipAnimation(Map<String, dynamic> json) => json;
 
 Map<String, dynamic> _canvasBackground(Map<String, dynamic> json) {
   final canvas = json['canvas'];

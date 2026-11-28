@@ -4,6 +4,7 @@ import 'package:cleancut/engine/media_engine.dart';
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
 import 'package:cleancut/features/projects/domain/model/canvas_background.dart';
 import 'package:cleancut/features/projects/domain/model/clip.dart';
+import 'package:cleancut/features/projects/domain/model/clip_animation.dart';
 import 'package:cleancut/features/projects/domain/model/clip_effects.dart';
 import 'package:cleancut/features/projects/domain/model/clip_style.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transform.dart';
@@ -149,7 +150,8 @@ SpecTransitionType specTransitionTypeOf(TransitionType type) => switch (type) {
 
 /// The engine's view of [clip]'s look. Keyframed transforms are sampled
 /// once per frame at [fps] plus at every keyframe and the clip's end, so
-/// the engine's linear interpolation follows the eased curves closely.
+/// the engine's linear interpolation follows the eased curves closely. The
+/// clip's animation is applied on top of each sample.
 ClipStyleSpec clipStyleSpecOf(Clip clip, {required int fps}) {
   final transform = clip.transform;
   final crop = clip.crop;
@@ -174,8 +176,13 @@ ClipStyleSpec clipStyleSpecOf(Clip clip, {required int fps}) {
         clip.durationUs,
         fps,
         blur: clip.blur,
+        animation: clip.animation,
       ))
-        _sample(t, transform.at(t), clip.blur.valueAt(t, lerpDouble)),
+        _sample(
+          t,
+          clip.animation.applyTo(transform.at(t), t, clip.durationUs),
+          clip.blur.valueAt(t, lerpDouble),
+        ),
     ],
     borderWidth: clip.border.width,
     borderArgb: clip.border.argb,
@@ -203,22 +210,43 @@ ClipStyleSpec clipStyleSpecOf(Clip clip, {required int fps}) {
 /// [durationUs], plus per-frame samples at [fps] (clamped to `1..240`) across
 /// any interval whose easing is non-linear. Constant and linear segments need
 /// no extra samples because the engine interpolates linearly between samples.
+/// An [animation] adds per-frame samples across its active ranges.
 List<int> transformSampleTimes(
   ClipTransform transform,
   int durationUs,
   int fps, {
   Animatable<double>? blur,
-}) => _sampleTimes(
-  [
-    transform.position,
-    transform.scale,
-    transform.rotation,
-    transform.opacity,
-    ?blur,
-  ],
-  durationUs,
-  fps,
-);
+  ClipAnimation animation = ClipAnimation.none,
+}) {
+  final times = _sampleTimes(
+    [
+      transform.position,
+      transform.scale,
+      transform.rotation,
+      transform.opacity,
+      ?blur,
+    ],
+    durationUs,
+    fps,
+  );
+  final ranges = animation.activeRanges(durationUs);
+  if (ranges.isEmpty) return times;
+  final step = _frameStepUs(fps);
+  final all = <int>{...times, 0, durationUs};
+  for (final (start, end) in ranges) {
+    for (var t = start; t < end; t += step) {
+      all.add(t);
+    }
+    all.add(end);
+  }
+  return all.toList()..sort();
+}
+
+/// One frame at [fps] (clamped to `1..240`, 30 when unset), in µs.
+int _frameStepUs(int fps) {
+  final clampedFps = fps <= 0 ? 30 : fps.clamp(1, 240);
+  return math.max(1, Micros.perSecond ~/ clampedFps);
+}
 
 /// Times at which an animated [mask] is sampled within a clip of [durationUs].
 List<int> maskSampleTimes(ClipMask mask, int durationUs, int fps) =>
@@ -251,8 +279,7 @@ List<int> _sampleTimes(
   int fps,
 ) {
   if (durationUs <= 0 || !properties.any((p) => p.isAnimated)) return const [0];
-  final clampedFps = fps <= 0 ? 30 : fps.clamp(1, 240);
-  final step = math.max(1, Micros.perSecond ~/ clampedFps);
+  final step = _frameStepUs(fps);
   final times = <int>{0, durationUs};
   for (final property in properties) {
     if (property is! KeyframedAnimatable<Object?>) continue;
