@@ -46,6 +46,7 @@ class VideoEntryTest {
             frameRate = 30,
             background = backgroundSpec(),
             overlayTracks = overlays,
+            textTracks = emptyList(),
         ),
     )
 

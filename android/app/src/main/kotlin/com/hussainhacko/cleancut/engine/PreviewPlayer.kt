@@ -1,9 +1,13 @@
 package com.hussainhacko.cleancut.engine
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import java.io.File
+import java.io.FileOutputStream
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -215,7 +219,10 @@ class PreviewPlayer(
         val requestedMs = positionMs.coerceIn(0L, (plan.durationUs / 1000 - 1).coerceAtLeast(0L))
         val startMs = if (plan.isMultiSequence && !play) plan.safePausedStartMs(requestedMs) else requestedMs
         nextVideoEntryUs = if (plan.isMultiSequence) plan.nextVideoEntryAfterUs(startMs * 1000) else null
-        val built = Media3Composer.build(plan)
+        val built = Media3Composer.build(
+            plan,
+            blankFrameUri = if (plan.trailingBlankUs > 0L) blankFrameUri() else null,
+        )
         player.setComposition(built.composition, startMs)
         composed = built
         currentPlan = plan
@@ -328,6 +335,21 @@ class PreviewPlayer(
         if (positionMs * 1000 < entryUs - VIDEO_ENTRY_LEAD_US) return false
         loadPlanAt(plan, videoEntryRestartMs(entryUs, positionMs), play = true)
         return true
+    }
+
+    private fun blankFrameUri(): String {
+        val file = File(context.cacheDir, "cleancut_blank_2x2.png")
+        if (!file.exists()) {
+            val bmp = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+            try {
+                FileOutputStream(file).use { out ->
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+            } finally {
+                bmp.recycle()
+            }
+        }
+        return Uri.fromFile(file).toString()
     }
 
     private fun attachSurface() {

@@ -6,6 +6,8 @@ import 'package:cleancut/features/projects/data/file_project_repository.dart';
 import 'package:cleancut/features/projects/data/project_codec.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transition.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
+import 'package:cleancut/features/projects/domain/model/text_clip.dart';
+import 'package:cleancut/features/projects/domain/model/tracks.dart';
 import 'package:cleancut/features/projects/domain/project_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,6 +43,46 @@ void main() {
       expect(decoded.mainTrack.transitions, isEmpty);
     });
 
+    test('round-trips text tracks (Latin & Arabic) and migrates v7 to v8', () {
+      final base = project(mainSeconds: [4]);
+      final withText = base.copyWith(
+        textTracks: const [
+          TextTrack(
+            id: 'tt0',
+            items: [
+              PlacedTextClip(
+                startUs: 500000,
+                clip: TextClip(
+                  id: 't0',
+                  text: 'مرحبا CleanCut',
+                  durationUs: 2500000,
+                  style: TextStyleSpec(
+                    fontId: 'cairo',
+                    fontSize: 0.12,
+                    colorArgb: 0xFFFFD166,
+                    bold: true,
+                    italic: true,
+                    underline: true,
+                    alignment: TextAlignment.right,
+                    letterSpacing: 0.05,
+                    lineHeight: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(codec.decode(codec.encode(withText)), withText);
+
+      final v7Json = base.toJson()
+        ..['schemaVersion'] = 7
+        ..remove('textTracks');
+      final migrated = codec.decode(jsonEncode(v7Json));
+      expect(migrated.schemaVersion, Project.currentSchemaVersion);
+      expect(migrated.textTracks, isEmpty);
+    });
+
     test('rejects files from a newer app', () {
       final json = project().toJson()..['schemaVersion'] = 99;
       expect(
@@ -62,9 +104,9 @@ void main() {
     });
 
     test('runs migrations in order up to the current version', () {
-      // Simulates a future schema 8 whose project name moved twice.
+      // Simulates a future schema 9 whose project name moved twice.
       final migrating = ProjectCodec(
-        currentVersion: 8,
+        currentVersion: 9,
         migrations: {
           1: (json) => {...json, 'title': json['label']},
           2: (json) => {...json, 'name': json['title']},
@@ -73,6 +115,7 @@ void main() {
           5: (json) => json,
           6: (json) => json,
           7: (json) => json,
+          8: (json) => json,
         },
       );
       final v1 = project().toJson()
@@ -80,7 +123,7 @@ void main() {
         ..['label'] = 'Old'
         ..['schemaVersion'] = 1;
       final migrated = migrating.migrate(v1);
-      expect(migrated['schemaVersion'], 8);
+      expect(migrated['schemaVersion'], 9);
       expect(migrated['name'], 'Old');
     });
 

@@ -305,8 +305,82 @@ class OverlayTrackSpec {
   final List<PlacedClipSpec> clips;
 }
 
-/// What the preview plays: the main track plus any overlay tracks, fitted
-/// into the canvas.
+/// Horizontal alignment of lines within a text clip (Phase 8A).
+enum SpecTextAlignment { left, center, right }
+
+/// One text clip placed on a text track (Phase 8A).
+class TextClipSpec {
+  TextClipSpec({
+    required this.startUs,
+    required this.durationUs,
+    required this.text,
+    required this.fontId,
+    required this.fontAsset,
+    this.boldFontAsset,
+    required this.isVariableFont,
+    required this.fontSize,
+    required this.colorArgb,
+    required this.bold,
+    required this.italic,
+    required this.underline,
+    required this.alignment,
+    required this.letterSpacing,
+    required this.lineHeight,
+    required this.transform,
+  });
+
+  /// Timeline start in microseconds.
+  final int startUs;
+
+  /// Display length in microseconds.
+  final int durationUs;
+
+  /// UTF-16 text content (supports Latin, Arabic, and mixed BiDi lines).
+  final String text;
+
+  /// Stable bundled font id.
+  final String fontId;
+
+  /// Flutter asset path of the regular/variable TTF (`assets/fonts/...`).
+  final String fontAsset;
+
+  /// Optional Flutter asset path of a dedicated static bold TTF.
+  final String? boldFontAsset;
+
+  /// Whether [fontAsset] is a variable-weight TTF supporting `wght`.
+  final bool isVariableFont;
+
+  /// Font size as a fraction of the canvas short side.
+  final double fontSize;
+
+  /// Solid text color (`0xAARRGGBB`).
+  final int colorArgb;
+
+  final bool bold;
+  final bool italic;
+  final bool underline;
+  final SpecTextAlignment alignment;
+
+  /// Extra tracking in em units (0 = default).
+  final double letterSpacing;
+
+  /// Line-height multiplier.
+  final double lineHeight;
+
+  /// Clip-relative transform samples; one sample means constant.
+  final List<TransformSampleSpec> transform;
+}
+
+/// One text track of non-overlapping text clips (Phase 8A).
+class TextTrackSpec {
+  TextTrackSpec({required this.clips});
+
+  /// Non-overlapping text clips, sorted by start time.
+  final List<TextClipSpec> clips;
+}
+
+/// What the preview plays: the main track plus any overlay and text tracks,
+/// fitted into the canvas.
 class CompositionSpec {
   CompositionSpec({
     required this.clips,
@@ -315,6 +389,7 @@ class CompositionSpec {
     required this.frameRate,
     required this.background,
     this.overlayTracks = const [],
+    this.textTracks = const [],
   });
 
   /// Main-track clips in timeline order.
@@ -332,6 +407,9 @@ class CompositionSpec {
 
   /// Overlay (PiP) tracks, frontmost first (index 0 renders on top).
   final List<OverlayTrackSpec> overlayTracks;
+
+  /// Text tracks, frontmost first (index 0 renders on top of all lower tracks).
+  final List<TextTrackSpec> textTracks;
 }
 
 /// Player status, mirroring Media3's `Player.STATE_*`.

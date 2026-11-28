@@ -14,18 +14,34 @@ data class CompositionPlan(
     val background: BackgroundStyle = BackgroundStyle.DEFAULT,
     /** Overlay (PiP) tracks, frontmost first (index 0 renders on top). */
     val overlayTracks: List<PlannedOverlayTrack> = emptyList(),
+    /** Text tracks, frontmost first (index 0 renders on top of all lower layers). */
+    val textTracks: List<PlannedTextTrack> = emptyList(),
 ) {
     /** Length of the main track: sum of clip lengths minus active transition overlaps. */
     val mainDurationUs: Long
         get() = if (items.isEmpty()) 0L else timelineStartsUs.last() + items.last().timelineDurationUs
 
-    /** Total length of the composition across main track and all overlay tracks. */
-    val durationUs: Long
+    /** Length covered by main track and overlay video/image tracks. */
+    val visualMediaDurationUs: Long
         get() = maxOf(mainDurationUs, overlayTracks.maxOfOrNull { it.endUs } ?: 0L)
 
-    /** True when neither the main track nor any overlay track has clips. */
+    /** Length covered by text tracks. */
+    val textDurationUs: Long
+        get() = textTracks.maxOfOrNull { it.endUs } ?: 0L
+
+    /** Total length of the composition across main, overlay, and text tracks. */
+    val durationUs: Long
+        get() = maxOf(visualMediaDurationUs, textDurationUs)
+
+    /** Extra duration past visual media that must be padded with the canvas background for text. */
+    val trailingBlankUs: Long
+        get() = (durationUs - visualMediaDurationUs).coerceAtLeast(0L)
+
+    /** True when neither the main track, overlays, nor text tracks have clips. */
     val isEmpty: Boolean
-        get() = items.isEmpty() && overlayTracks.all { it.items.isEmpty() }
+        get() = items.isEmpty() &&
+            overlayTracks.all { it.items.isEmpty() } &&
+            textTracks.all { it.items.isEmpty() }
 
     /** Timeline start of each main-track item, accounting for overlapping transitions. */
     val timelineStartsUs: List<Long>
@@ -256,13 +272,25 @@ data class CompositionPlan(
         if (inputId in 0 until overlayCount) {
             return overlayTracks[inputId].isActiveAt(presentationTimeUs, durationUs)
         }
-        if (items.isEmpty()) return false
-        val mainOffset = inputId - overlayCount
-        if (hasTransitions) {
-            return if (mainOffset in 0..1) isLaneActiveAt(mainOffset, presentationTimeUs) else false
+        if (items.isNotEmpty()) {
+            val mainOffset = inputId - overlayCount
+            val mainSequenceCount = if (hasTransitions) 2 else 1
+            if (mainOffset in 0 until mainSequenceCount) {
+                return if (hasTransitions) {
+                    isLaneActiveAt(mainOffset, presentationTimeUs)
+                } else {
+                    isMainActiveAt(presentationTimeUs)
+                }
+            }
+            if (trailingBlankUs > 0L && mainOffset == mainSequenceCount) {
+                return presentationTimeUs >= visualMediaDurationUs
+            }
+            return false
         }
-        if (mainOffset != 0) return false
-        return isMainActiveAt(presentationTimeUs)
+        if (trailingBlankUs > 0L && inputId == overlayCount) {
+            return presentationTimeUs >= visualMediaDurationUs
+        }
+        return false
     }
 
     /**
@@ -316,6 +344,14 @@ data class CompositionPlan(
                 )
             },
             background = BackgroundStyle.DEFAULT,
+            // Text renders in a live composition-level effect, so text edits within visual media
+            // length never require rebuilding the player; only a trailing blank duration change
+            // alters sequence structure.
+            textTracks = if (trailingBlankUs > 0L) {
+                listOf(PlannedTextTrack(listOf(PlannedTextClip(0L, durationUs, ""))))
+            } else {
+                emptyList()
+            },
         )
 
     companion object {
@@ -350,6 +386,12 @@ data class CompositionPlan(
                     .sortedBy { it.startUs }
                 if (placed.isEmpty()) null else PlannedOverlayTrack(placed)
             }
+            val texts = spec.textTracks.mapNotNull { track ->
+                val placed = track.clips
+                    .mapNotNull { PlannedTextClip.of(it) }
+                    .sortedBy { it.startUs }
+                if (placed.isEmpty()) null else PlannedTextTrack(placed)
+            }
             val rate = spec.frameRate.toInt().takeIf { it in 1..240 } ?: DEFAULT_FRAME_RATE
             return CompositionPlan(
                 items = items,
@@ -358,6 +400,7 @@ data class CompositionPlan(
                 frameRate = rate,
                 background = BackgroundStyle.of(spec.background),
                 overlayTracks = overlays,
+                textTracks = texts,
             )
         }
 

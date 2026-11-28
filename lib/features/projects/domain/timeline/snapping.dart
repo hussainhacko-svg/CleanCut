@@ -24,6 +24,13 @@ List<int> snapTargets(Project project) {
         ..add(item.range.endUs);
     }
   }
+  for (final track in project.textTracks) {
+    for (final item in track.items) {
+      targets
+        ..add(item.range.startUs)
+        ..add(item.range.endUs);
+    }
+  }
   for (final track in project.audioTracks) {
     for (final item in track.items) {
       targets

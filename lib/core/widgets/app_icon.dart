@@ -112,6 +112,12 @@ enum AppIcons {
   /// Clip tool: delete.
   toolDelete('trash'),
 
+  /// Text tool: edit text content.
+  toolEdit('edit'),
+
+  /// Text tool: text style (font, color, spacing).
+  toolStyle('color'),
+
   /// Crop panel: mirror left-right.
   cropMirror('flip_h'),
 
@@ -129,6 +135,9 @@ enum AppIcons {
 
   /// Timeline: mute the original audio.
   mute('volume_off'),
+
+  /// Lane pill glyph: text.
+  laneText('text'),
 
   /// Lane pill glyph: overlay.
   laneOverlay('layers'),
@@ -179,6 +188,7 @@ enum AppIcons {
     'chevron_left',
     'chevron_right',
     'close',
+    'edit',
     'info',
     'more_h',
     'plus',

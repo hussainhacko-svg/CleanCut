@@ -25,10 +25,12 @@ class ComposedPlan(
     val background: LiveBackground,
     /** One list per overlay track, one handle per placed overlay item, in order. */
     val overlayLooks: List<List<LiveClipLook>> = emptyList(),
+    /** Composition-wide live text tracks. */
+    val texts: LiveTextLayers = LiveTextLayers(),
 ) {
     /**
-     * Swaps in the looks and transition types of [plan], which must have the same structure
-     * (see [CompositionPlan.structureKey]) as the plan this was built from.
+     * Swaps in the looks, transition types, and text tracks of [plan], which must have the same
+     * structure (see [CompositionPlan.structureKey]) as the plan this was built from.
      */
     fun updateLooks(plan: CompositionPlan) {
         background.background = plan.background
@@ -41,6 +43,8 @@ class ComposedPlan(
                 overlayLooks[t][i].style = placed.item.style
             }
         }
+        texts.tracks = plan.textTracks
+        texts.totalDurationUs = plan.durationUs
     }
 }
 
@@ -50,9 +54,14 @@ class ComposedPlan(
  */
 @OptIn(UnstableApi::class)
 object Media3Composer {
-    fun build(plan: CompositionPlan): ComposedPlan {
+    fun build(plan: CompositionPlan, blankFrameUri: String? = null): ComposedPlan {
         require(!plan.isEmpty) { "An empty plan has no composition" }
         val background = LiveBackground(plan.background)
+        val liveTexts = LiveTextLayers(plan.textTracks, plan.durationUs)
+        val compositionEffects = Effects(
+            emptyList(),
+            listOf(TextRenderEffect(liveTexts, plan.width, plan.height)),
+        )
         val starts = plan.timelineStartsUs
         val looks = plan.items.mapIndexed { i, item ->
             LiveClipLook(item.style, starts[i], plan.clipTransitionsFor(i))
@@ -67,12 +76,29 @@ object Media3Composer {
             val items = plan.items.mapIndexed { i, item ->
                 val render = ClipRenderEffect(looks[i], background, plan.width, plan.height)
                 editedItem(item, plan.frameRate, render, audioProcessors = emptyList())
+            }.toMutableList()
+            if (plan.trailingBlankUs > 0L && blankFrameUri != null) {
+                items.add(
+                    trailingBlankItem(
+                        blankFrameUri,
+                        startUs = plan.visualMediaDurationUs,
+                        durationUs = plan.trailingBlankUs,
+                        frameRate = plan.frameRate,
+                        background = background,
+                        width = plan.width,
+                        height = plan.height,
+                    ),
+                )
             }
+            require(items.isNotEmpty()) { "Text-only composition requires a blankFrameUri" }
             // Single-sequence fast path: stills/muted clips padded with silence so audio stays aligned.
             val sequence = EditedMediaItemSequence.Builder(items)
                 .experimentalSetForceAudioTrack(plan.needsSilentAudio)
                 .build()
-            return ComposedPlan(Composition.Builder(sequence).build(), looks, background)
+            val composition = Composition.Builder(sequence)
+                .setEffects(compositionEffects)
+                .build()
+            return ComposedPlan(composition, looks, background, texts = liveTexts)
         }
 
         val sequences = mutableListOf<EditedMediaItemSequence>()
@@ -155,10 +181,55 @@ object Media3Composer {
             }
         }
 
+        if (plan.trailingBlankUs > 0L && blankFrameUri != null) {
+            val builder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
+            if (plan.visualMediaDurationUs > 0L) {
+                builder.addGap(plan.visualMediaDurationUs)
+            }
+            builder.addItem(
+                trailingBlankItem(
+                    blankFrameUri,
+                    startUs = plan.visualMediaDurationUs,
+                    durationUs = plan.trailingBlankUs,
+                    frameRate = plan.frameRate,
+                    background = background,
+                    width = plan.width,
+                    height = plan.height,
+                ),
+            )
+            sequences.add(builder.build())
+        }
+
         val composition = Composition.Builder(sequences)
             .setVideoCompositorSettings(CompositionCompositorSettings(plan))
+            .setEffects(compositionEffects)
             .build()
-        return ComposedPlan(composition, looks, background, overlayLooks)
+        return ComposedPlan(composition, looks, background, overlayLooks, liveTexts)
+    }
+
+    /** Still item with 0 opacity so [ClipRenderEffect] paints only the canvas background. */
+    private fun trailingBlankItem(
+        blankFrameUri: String,
+        startUs: Long,
+        durationUs: Long,
+        frameRate: Int,
+        background: LiveBackground,
+        width: Int,
+        height: Int,
+    ): EditedMediaItem {
+        val blankStyle = ClipStyle(samples = listOf(TransformSample(0L, opacity = 0.0)))
+        val blankPlanned = PlannedItem(
+            uri = blankFrameUri,
+            mimeType = "image/png",
+            isImage = true,
+            sourceDurationUs = durationUs,
+            clipStartUs = 0L,
+            clipEndUs = durationUs,
+            style = blankStyle,
+            muted = true,
+        )
+        val render = ClipRenderEffect(LiveClipLook(blankStyle, startUs), background, width, height)
+        return editedItem(blankPlanned, frameRate, render, audioProcessors = emptyList())
     }
 
     private fun editedItem(

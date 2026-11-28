@@ -11,6 +11,7 @@ import 'package:cleancut/core/widgets/app_icon.dart';
 import 'package:cleancut/engine/media_engine.dart';
 import 'package:cleancut/features/projects/domain/commands/clip_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/overlay_commands.dart';
+import 'package:cleancut/features/projects/domain/commands/text_commands.dart';
 import 'package:cleancut/features/projects/domain/model/clip.dart';
 import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
@@ -20,6 +21,7 @@ import 'package:cleancut/features/projects/domain/timeline/clip_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/reorder.dart';
 import 'package:cleancut/features/projects/domain/timeline/ruler.dart';
 import 'package:cleancut/features/projects/domain/timeline/snapping.dart';
+import 'package:cleancut/features/projects/domain/timeline/text_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/timeline_scale.dart';
 import 'package:cleancut/features/projects/domain/timeline/timeline_selection.dart';
 import 'package:cleancut/features/projects/presentation/editor/editor_state.dart';
@@ -133,6 +135,60 @@ final class OverlayGestures {
   final VoidCallback onMoveEnd;
 }
 
+/// A text clip trim in progress: committed as one `TrimTextCommand` on release.
+typedef TextTrimDrag = ({
+  String trackId,
+  String clipId,
+  bool start,
+  int startUs,
+  int durationUs,
+});
+
+/// A text clip long-press move in progress (horizontal time + vertical lane).
+typedef TextMoveDrag = ({
+  String trackId,
+  String clipId,
+  int originTrackIndex,
+  int originStartUs,
+  int durationUs,
+  Offset offset,
+  int targetStartUs,
+  int targetTrackIndex,
+  bool valid,
+});
+
+/// Callbacks from text pill trim handles and long-press move gestures.
+final class TextGestures {
+  /// Creates the callbacks.
+  const new({
+    required this.onTrimStart,
+    required this.onTrimUpdate,
+    required this.onTrimEnd,
+    required this.onMoveStart,
+    required this.onMoveUpdate,
+    required this.onMoveEnd,
+  });
+
+  /// A trim handle of text item `itemIndex` on track `trackId` was grabbed.
+  final void Function(String trackId, int itemIndex, {required bool start})
+  onTrimStart;
+
+  /// The grabbed text trim handle moved by `dx` px.
+  final ValueChanged<double> onTrimUpdate;
+
+  /// The text trim handle was released.
+  final VoidCallback onTrimEnd;
+
+  /// Text item `itemIndex` on track `trackId` was long-pressed to move.
+  final void Function(String trackId, int itemIndex) onMoveStart;
+
+  /// The lifted text clip moved by `offsetFromOrigin` px.
+  final ValueChanged<Offset> onMoveUpdate;
+
+  /// The lifted text clip was dropped.
+  final VoidCallback onMoveEnd;
+}
+
 /// Callbacks from the main strip's trim handles and long-press reorder.
 final class MainStripGestures {
   /// Creates the callbacks.
@@ -225,6 +281,18 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
   List<int> _overlayMoveSnapTargets = const [];
   int? _overlayMoveLastSnapUs;
 
+  // Text trim (selected text handles).
+  TextTrimDrag? _textTrim;
+  TextTrack? _textTrimTrack;
+  int _textTrimIndex = -1;
+  double _textTrimDx = 0;
+  bool _textTrimSnapped = false;
+
+  // Text move (long-press + drag in time and across lanes).
+  TextMoveDrag? _textMove;
+  List<int> _textMoveSnapTargets = const [];
+  int? _textMoveLastSnapUs;
+
   late final MainStripGestures _gestures = MainStripGestures(
     onTrimStart: _onTrimStart,
     onTrimUpdate: _onTrimUpdate,
@@ -241,6 +309,15 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
     onMoveStart: _onOverlayMoveStart,
     onMoveUpdate: _onOverlayMoveUpdate,
     onMoveEnd: _onOverlayMoveEnd,
+  );
+
+  late final TextGestures _textGestures = TextGestures(
+    onTrimStart: _onTextTrimStart,
+    onTrimUpdate: _onTextTrimUpdate,
+    onTrimEnd: _onTextTrimEnd,
+    onMoveStart: _onTextMoveStart,
+    onMoveUpdate: _onTextMoveUpdate,
+    onMoveEnd: _onTextMoveEnd,
   );
 
   @override
@@ -276,6 +353,15 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
       if (_overlayMove != null &&
           locateClip(widget.project, _overlayMove!.clipId) == null) {
         _overlayMove = null;
+      }
+      if (_textTrim != null &&
+          locateTextClip(widget.project, _textTrim!.clipId) == null) {
+        _textTrim = null;
+        _textTrimTrack = null;
+      }
+      if (_textMove != null &&
+          locateTextClip(widget.project, _textMove!.clipId) == null) {
+        _textMove = null;
       }
     }
   }
@@ -779,6 +865,265 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
       ..seal();
   }
 
+  void _onTextTrimStart(String trackId, int itemIndex, {required bool start}) {
+    final track = widget.project.textTracks
+        .where((t) => t.id == trackId)
+        .firstOrNull;
+    if (track == null || itemIndex < 0 || itemIndex >= track.items.length) {
+      return;
+    }
+    final item = track.items[itemIndex];
+    _pauseForEdit();
+    unawaited(HapticFeedback.selectionClick());
+    setState(() {
+      _textTrimTrack = track;
+      _textTrimIndex = itemIndex;
+      _textTrimDx = 0;
+      _textTrimSnapped = false;
+      _textTrim = (
+        trackId: trackId,
+        clipId: item.clip.id,
+        start: start,
+        startUs: item.startUs,
+        durationUs: item.clip.durationUs,
+      );
+    });
+  }
+
+  void _onTextTrimUpdate(double dx) {
+    final track = _textTrimTrack;
+    final trim = _textTrim;
+    if (track == null ||
+        trim == null ||
+        _textTrimIndex < 0 ||
+        _textTrimIndex >= track.items.length) {
+      return;
+    }
+    final item = track.items[_textTrimIndex];
+    _textTrimDx += dx;
+    final playhead = ref.read(playbackPositionProvider(widget.projectId));
+    final tolerance = _scale.toUs(snapDistancePx);
+    final deltaTimeline = _scale.toUs(_textTrimDx);
+    var startUs = item.startUs;
+    var durationUs = item.clip.durationUs;
+    var snapped = false;
+
+    if (trim.start) {
+      final clamped = clampTextTrimStart(
+        track,
+        _textTrimIndex,
+        deltaTimelineUs: deltaTimeline,
+      );
+      startUs = clamped.startUs;
+      durationUs = clamped.durationUs;
+      if ((startUs - playhead).abs() <= tolerance) {
+        final snappedClamp = clampTextTrimStart(
+          track,
+          _textTrimIndex,
+          deltaTimelineUs: playhead - item.startUs,
+        );
+        startUs = snappedClamp.startUs;
+        durationUs = snappedClamp.durationUs;
+        snapped = true;
+      }
+    } else {
+      durationUs = clampTextTrimEnd(
+        track,
+        _textTrimIndex,
+        desiredDurationUs: item.clip.durationUs + deltaTimeline,
+      );
+      final edge = item.startUs + durationUs;
+      if ((edge - playhead).abs() <= tolerance) {
+        durationUs = clampTextTrimEnd(
+          track,
+          _textTrimIndex,
+          desiredDurationUs: playhead - item.startUs,
+        );
+        snapped = true;
+      }
+    }
+
+    if (snapped && !_textTrimSnapped) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    _textTrimSnapped = snapped;
+    if (startUs == trim.startUs && durationUs == trim.durationUs) return;
+    setState(() {
+      _textTrim = (
+        trackId: trim.trackId,
+        clipId: trim.clipId,
+        start: trim.start,
+        startUs: startUs,
+        durationUs: durationUs,
+      );
+    });
+  }
+
+  void _onTextTrimEnd() {
+    final trim = _textTrim;
+    final track = _textTrimTrack;
+    final itemIndex = _textTrimIndex;
+    if (trim == null || track == null) return;
+    setState(() {
+      _textTrim = null;
+      _textTrimTrack = null;
+      _textTrimIndex = -1;
+    });
+    if (itemIndex < 0 || itemIndex >= track.items.length) return;
+    final item = track.items[itemIndex];
+    if (locateTextClip(widget.project, item.clip.id) == null) return;
+    if (trim.startUs == item.startUs &&
+        trim.durationUs == item.clip.durationUs) {
+      return;
+    }
+    _session
+      ..apply(
+        TrimTextCommand(
+          item.clip.id,
+          startUs: trim.startUs,
+          durationUs: trim.durationUs,
+        ),
+      )
+      ..seal();
+  }
+
+  void _onTextMoveStart(String trackId, int itemIndex) {
+    final trackIndex = widget.project.textTracks.indexWhere(
+      (t) => t.id == trackId,
+    );
+    if (trackIndex < 0) return;
+    final track = widget.project.textTracks[trackIndex];
+    if (itemIndex < 0 || itemIndex >= track.items.length) return;
+    final item = track.items[itemIndex];
+    _pauseForEdit();
+    unawaited(HapticFeedback.mediumImpact());
+    final playhead = ref.read(playbackPositionProvider(widget.projectId));
+    final targets = <int>{0, playhead};
+    final main = widget.project.mainTrack;
+    for (var i = 0; i < main.clips.length; i++) {
+      targets
+        ..add(main.startOf(i))
+        ..add(main.endOf(i));
+    }
+    for (final t in widget.project.overlayTracks) {
+      for (final other in t.items) {
+        targets
+          ..add(other.range.startUs)
+          ..add(other.range.endUs);
+      }
+    }
+    for (final t in widget.project.textTracks) {
+      for (final other in t.items) {
+        if (other.clip.id == item.clip.id) continue;
+        targets
+          ..add(other.range.startUs)
+          ..add(other.range.endUs);
+      }
+    }
+    _textMoveSnapTargets = targets.toList()..sort();
+    _textMoveLastSnapUs = null;
+    setState(() {
+      _textMove = (
+        trackId: trackId,
+        clipId: item.clip.id,
+        originTrackIndex: trackIndex,
+        originStartUs: item.startUs,
+        durationUs: item.clip.durationUs,
+        offset: Offset.zero,
+        targetStartUs: item.startUs,
+        targetTrackIndex: trackIndex,
+        valid: true,
+      );
+    });
+  }
+
+  void _onTextMoveUpdate(Offset offsetFromOrigin) {
+    final move = _textMove;
+    if (move == null) return;
+    final tracks = widget.project.textTracks;
+    final rawStart = math.max(
+      0,
+      move.originStartUs + _scale.toUs(offsetFromOrigin.dx),
+    );
+    final tolerance = _scale.toUs(snapDistancePx);
+    final startSnap = snapTo(
+      rawStart,
+      _textMoveSnapTargets,
+      toleranceUs: tolerance,
+    );
+    final endSnap = snapTo(
+      rawStart + move.durationUs,
+      _textMoveSnapTargets,
+      toleranceUs: tolerance,
+    );
+    var targetStart = rawStart;
+    int? snappedUs;
+    if (startSnap != null &&
+        (endSnap == null ||
+            (startSnap - rawStart).abs() <=
+                (endSnap - (rawStart + move.durationUs)).abs())) {
+      targetStart = startSnap;
+      snappedUs = startSnap;
+    } else if (endSnap != null && endSnap - move.durationUs >= 0) {
+      targetStart = endSnap - move.durationUs;
+      snappedUs = endSnap;
+    }
+    if (snappedUs != null && snappedUs != _textMoveLastSnapUs) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    _textMoveLastSnapUs = snappedUs;
+
+    const laneStep = TimelineMetrics.laneHeight + TimelineMetrics.laneGap;
+    final laneDelta = (offsetFromOrigin.dy / laneStep).round();
+    final targetTrackIndex = (move.originTrackIndex + laneDelta).clamp(
+      -1,
+      tracks.length,
+    );
+    if (targetTrackIndex != move.targetTrackIndex) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    final valid = canPlaceTextOnTrack(
+      tracks,
+      movingClipId: move.clipId,
+      targetTrackIndex: targetTrackIndex,
+      range: TimeRange(targetStart, targetStart + move.durationUs),
+    );
+    setState(() {
+      _textMove = (
+        trackId: move.trackId,
+        clipId: move.clipId,
+        originTrackIndex: move.originTrackIndex,
+        originStartUs: move.originStartUs,
+        durationUs: move.durationUs,
+        offset: offsetFromOrigin,
+        targetStartUs: targetStart,
+        targetTrackIndex: targetTrackIndex,
+        valid: valid,
+      );
+    });
+  }
+
+  void _onTextMoveEnd() {
+    final move = _textMove;
+    if (move == null) return;
+    setState(() => _textMove = null);
+    if (!move.valid) return;
+    if (move.targetStartUs == move.originStartUs &&
+        move.targetTrackIndex == move.originTrackIndex) {
+      return;
+    }
+    _session
+      ..apply(
+        MoveTextCommand(
+          move.clipId,
+          startUs: move.targetStartUs,
+          trackIndex: move.targetTrackIndex,
+          newTrackId: ref.read(idGeneratorProvider),
+        ),
+      )
+      ..seal();
+  }
+
   // Pinch: two pointers zoom around the playhead; scrolling pauses.
   void _onPointerDown(PointerDownEvent e) {
     _pointers[e.pointer] = e.position;
@@ -907,6 +1252,9 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
                             overlayTrim: _overlayTrim,
                             overlayMove: _overlayMove,
                             overlayGestures: _overlayGestures,
+                            textTrim: _textTrim,
+                            textMove: _textMove,
+                            textGestures: _textGestures,
                           ),
                         ),
                       ),
@@ -968,10 +1316,11 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
   }
 }
 
-/// Vertical placement of the rows: ruler, overlay lanes, main strip,
-/// audio lanes (at least one, which also holds the mute toggle).
+/// Vertical placement of the rows: ruler, text lanes, overlay lanes, main
+/// strip, audio lanes (at least one, which also holds the mute toggle).
 class _LaneLayout {
   const new({
+    required this.textTops,
     required this.overlayTops,
     required this.mainTop,
     required this.audioTops,
@@ -980,6 +1329,11 @@ class _LaneLayout {
 
   factory of(Project project) {
     var y = TimelineMetrics.rulerHeight + TimelineMetrics.rulerGap;
+    final texts = <double>[];
+    for (final _ in project.textTracks) {
+      texts.add(y);
+      y += TimelineMetrics.laneHeight + TimelineMetrics.laneGap;
+    }
     final overlays = <double>[];
     for (final _ in project.overlayTracks) {
       overlays.add(y);
@@ -993,6 +1347,7 @@ class _LaneLayout {
       y += TimelineMetrics.laneHeight + TimelineMetrics.laneGap;
     }
     return _LaneLayout(
+      textTops: texts,
       overlayTops: overlays,
       mainTop: main,
       audioTops: audio,
@@ -1001,6 +1356,7 @@ class _LaneLayout {
     );
   }
 
+  final List<double> textTops;
   final List<double> overlayTops;
   final double mainTop;
   final List<double> audioTops;
@@ -1023,6 +1379,9 @@ class _TimelineContent extends ConsumerWidget {
     required this.overlayTrim,
     required this.overlayMove,
     required this.overlayGestures,
+    required this.textTrim,
+    required this.textMove,
+    required this.textGestures,
   });
 
   final String projectId;
@@ -1039,6 +1398,9 @@ class _TimelineContent extends ConsumerWidget {
   final OverlayTrimDrag? overlayTrim;
   final OverlayMoveDrag? overlayMove;
   final OverlayGestures overlayGestures;
+  final TextTrimDrag? textTrim;
+  final TextMoveDrag? textMove;
+  final TextGestures textGestures;
 
   /// Width of each trim handle's touch target (AGENTS.md section 8).
   static const double handleTarget = 48;
@@ -1073,6 +1435,128 @@ class _TimelineContent extends ConsumerWidget {
         ),
       ),
     ];
+
+    // Text lanes: sit above overlay lanes (DESIGN.md §3), with trim handles,
+    // long-press move/lane-switch, and keyframe markers.
+    Widget? liftedText;
+    final textHandles = <Widget>[];
+    for (final (i, track) in project.textTracks.indexed) {
+      for (final (itemIndex, item) in track.items.indexed) {
+        final clip = item.clip;
+        final sel = TextClipSelection(trackId: track.id, clipId: clip.id);
+        final trimming = textTrim?.clipId == clip.id ? textTrim : null;
+        final shownStartUs = trimming?.startUs ?? item.startUs;
+        final shownDurationUs = trimming?.durationUs ?? clip.durationUs;
+        final isLifted = textMove?.clipId == clip.id;
+        final pillLeft =
+            _x(shownStartUs) + (isLifted ? textMove!.offset.dx : 0);
+        final pillTop =
+            layout.textTops[i] + (isLifted ? textMove!.offset.dy : 0);
+        final pillWidth = math.max(
+          TimelineMetrics.laneHeight,
+          scale.toPx(shownDurationUs),
+        );
+        final keyframeTimes = clip.keyframeTimesUs();
+        final snippet = clip.text.trim().split('\n').first.trim();
+        final pillWidget = Positioned(
+          key: ValueKey(('textClip', clip.id)),
+          left: pillLeft,
+          top: pillTop,
+          width: pillWidth,
+          height: TimelineMetrics.laneHeight,
+          child: LanePill(
+            color: colors.text,
+            icon: AppIcons.laneText,
+            label: snippet.isEmpty ? l10n.laneText : snippet,
+            selected: selection == sel,
+            dimmed: dimOthers,
+            lifted: isLifted,
+            onTap: () => selector.toggle(sel),
+            onLongPressStart: () =>
+                textGestures.onMoveStart(track.id, itemIndex),
+            onLongPressMove: textGestures.onMoveUpdate,
+            onLongPressEnd: textGestures.onMoveEnd,
+            overlay: keyframeTimes.isEmpty
+                ? null
+                : ClipKeyframeMarkers(
+                    timesUs: keyframeTimes,
+                    clipDurationUs: shownDurationUs,
+                    scale: scale,
+                  ),
+          ),
+        );
+        if (isLifted) {
+          liftedText = pillWidget;
+        } else {
+          children.add(pillWidget);
+        }
+        if (selection == sel &&
+            textMove == null &&
+            overlayMove == null &&
+            reorder == null) {
+          final inward = math.min(handleTarget / 2, pillWidth / 4);
+          for (final isStart in [true, false]) {
+            final edgeX = isStart ? pillLeft : pillLeft + pillWidth;
+            textHandles.add(
+              Positioned(
+                key: ValueKey(isStart ? 'textTrimStart' : 'textTrimEnd'),
+                left: isStart
+                    ? edgeX - (handleTarget - inward)
+                    : edgeX - inward,
+                top: layout.textTops[i] - 9,
+                width: handleTarget,
+                height: 48,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  dragStartBehavior: DragStartBehavior.down,
+                  onHorizontalDragStart: (_) => textGestures.onTrimStart(
+                    track.id,
+                    itemIndex,
+                    start: isStart,
+                  ),
+                  onHorizontalDragUpdate: (d) =>
+                      textGestures.onTrimUpdate(d.primaryDelta ?? d.delta.dx),
+                  onHorizontalDragEnd: (_) => textGestures.onTrimEnd(),
+                  onHorizontalDragCancel: textGestures.onTrimEnd,
+                ),
+              ),
+            );
+          }
+        }
+      }
+    }
+    if (textMove case final move?) {
+      const laneStep = TimelineMetrics.laneHeight + TimelineMetrics.laneGap;
+      final ghostTop = move.targetTrackIndex < 0
+          ? layout.textTops.first - laneStep * 0.45
+          : move.targetTrackIndex >= layout.textTops.length
+          ? layout.textTops.last + laneStep * 0.45
+          : layout.textTops[move.targetTrackIndex];
+      final ghostColor = move.valid ? colors.text : scheme.error;
+      children.add(
+        Positioned(
+          key: const ValueKey('textDropGhost'),
+          left: _x(move.targetStartUs),
+          top: ghostTop,
+          width: math.max(
+            TimelineMetrics.laneHeight,
+            scale.toPx(move.durationUs),
+          ),
+          height: TimelineMetrics.laneHeight,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: ghostColor.withValues(alpha: 0.22),
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(TimelineMetrics.laneHeight / 2),
+                ),
+                border: Border.all(color: ghostColor, width: 1.5),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     // Overlay lanes: trim handles on selected overlay, long-press drag to
     // reposition in time or across lanes, plus keyframe markers.
@@ -1449,8 +1933,10 @@ class _TimelineContent extends ConsumerWidget {
       ..addAll(overlapBands)
       ..addAll(markers)
       ..addAll(handles)
-      ..addAll(overlayHandles);
+      ..addAll(overlayHandles)
+      ..addAll(textHandles);
     if (liftedOverlay != null) children.add(liftedOverlay);
+    if (liftedText != null) children.add(liftedText);
     if (reorder != null && lifted != null) {
       // Where the lifted clip will land: before the clip now at that slot
       // (ignoring the lifted one), or after the last.

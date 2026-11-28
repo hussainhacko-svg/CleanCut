@@ -1437,6 +1437,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plays over the whole clip.'**
   String get animationComboHint;
+
+  /// No description provided for @toolEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get toolEdit;
+
+  /// No description provided for @toolStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get toolStyle;
+
+  /// No description provided for @laneText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get laneText;
+
+  /// No description provided for @textDefaultContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add text'**
+  String get textDefaultContent;
+
+  /// No description provided for @textEditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type text...'**
+  String get textEditHint;
+
+  /// No description provided for @textEditDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get textEditDone;
+
+  /// No description provided for @textStyleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Text style'**
+  String get textStyleTitle;
+
+  /// No description provided for @textTabFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get textTabFont;
+
+  /// No description provided for @textTabColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get textTabColor;
+
+  /// No description provided for @textTabSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacing'**
+  String get textTabSpacing;
+
+  /// No description provided for @textFontFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get textFontFilterAll;
+
+  /// No description provided for @textFontFilterLatin.
+  ///
+  /// In en, this message translates to:
+  /// **'Latin'**
+  String get textFontFilterLatin;
+
+  /// No description provided for @textFontFilterArabic.
+  ///
+  /// In en, this message translates to:
+  /// **'Arabic'**
+  String get textFontFilterArabic;
+
+  /// No description provided for @textColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get textColorLabel;
+
+  /// No description provided for @textOpacityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Opacity'**
+  String get textOpacityLabel;
+
+  /// No description provided for @textSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get textSizeLabel;
+
+  /// No description provided for @textLetterSpacingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Letter'**
+  String get textLetterSpacingLabel;
+
+  /// No description provided for @textLineHeightLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Line'**
+  String get textLineHeightLabel;
+
+  /// No description provided for @textAlignmentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Align'**
+  String get textAlignmentLabel;
+
+  /// No description provided for @textAlignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get textAlignLeft;
+
+  /// No description provided for @textAlignCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Center'**
+  String get textAlignCenter;
+
+  /// No description provided for @textAlignRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get textAlignRight;
+
+  /// No description provided for @textBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get textBold;
+
+  /// No description provided for @textItalic.
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get textItalic;
+
+  /// No description provided for @textUnderline.
+  ///
+  /// In en, this message translates to:
+  /// **'Underline'**
+  String get textUnderline;
+
+  /// No description provided for @textSplitOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the playhead inside the text clip to split.'**
+  String get textSplitOutside;
+
+  /// No description provided for @textSizeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}'**
+  String textSizeValue(String value);
+
+  /// No description provided for @textLetterSpacingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}'**
+  String textLetterSpacingValue(String value);
+
+  /// No description provided for @textLineHeightValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}×'**
+  String textLineHeightValue(String value);
+
+  /// No description provided for @textSizeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a size from 2 to 35.'**
+  String get textSizeInvalid;
+
+  /// No description provided for @textLetterSpacingInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a value from -10 to 50.'**
+  String get textLetterSpacingInvalid;
+
+  /// No description provided for @textLineHeightInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a value from 0.8 to 2.5.'**
+  String get textLineHeightInvalid;
 }
 
 class _AppLocalizationsDelegate

@@ -235,7 +235,8 @@ abstract class _$TimelineSelectionController
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip); other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style panel follows taps between
+/// text clips; other selection changes close any open panel.
 
 @ProviderFor(OpenToolPanel)
 final openToolPanelProvider = OpenToolPanelFamily._();
@@ -243,13 +244,15 @@ final openToolPanelProvider = OpenToolPanelFamily._();
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip); other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style panel follows taps between
+/// text clips; other selection changes close any open panel.
 final class OpenToolPanelProvider
     extends $NotifierProvider<OpenToolPanel, ToolPanelKind?> {
   /// The tool panel open in a project's editor, if any. Selecting a transition
   /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
-  /// it follows the tapped clip); other selection changes close any open panel.
+  /// it follows the tapped clip), and the Text style panel follows taps between
+  /// text clips; other selection changes close any open panel.
   OpenToolPanelProvider._({
     required OpenToolPanelFamily super.from,
     required String super.argument,
@@ -294,12 +297,13 @@ final class OpenToolPanelProvider
   }
 }
 
-String _$openToolPanelHash() => r'63722206166bf9ad578dab6a91ce70b987e4f523';
+String _$openToolPanelHash() => r'4be389c910820d83f34fd2615e78c9ab355a1f41';
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip); other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style panel follows taps between
+/// text clips; other selection changes close any open panel.
 
 final class OpenToolPanelFamily extends $Family
     with
@@ -322,7 +326,8 @@ final class OpenToolPanelFamily extends $Family
   /// The tool panel open in a project's editor, if any. Selecting a transition
   /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
-  /// it follows the tapped clip); other selection changes close any open panel.
+  /// it follows the tapped clip), and the Text style panel follows taps between
+  /// text clips; other selection changes close any open panel.
 
   OpenToolPanelProvider call(String projectId) =>
       OpenToolPanelProvider._(argument: projectId, from: this);
@@ -334,7 +339,8 @@ final class OpenToolPanelFamily extends $Family
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip); other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style panel follows taps between
+/// text clips; other selection changes close any open panel.
 
 abstract class _$OpenToolPanel extends $Notifier<ToolPanelKind?> {
   late final _$args = ref.$arg as String;
@@ -350,6 +356,119 @@ abstract class _$OpenToolPanel extends $Notifier<ToolPanelKind?> {
             as $ClassProviderElement<
               AnyNotifier<ToolPanelKind?, ToolPanelKind?>,
               ToolPanelKind?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}
+
+/// Id of the text clip currently being edited inline on the preview, or null.
+/// Automatically clears when the selection moves off that text clip.
+
+@ProviderFor(TextEditingClipId)
+final textEditingClipIdProvider = TextEditingClipIdFamily._();
+
+/// Id of the text clip currently being edited inline on the preview, or null.
+/// Automatically clears when the selection moves off that text clip.
+final class TextEditingClipIdProvider
+    extends $NotifierProvider<TextEditingClipId, String?> {
+  /// Id of the text clip currently being edited inline on the preview, or null.
+  /// Automatically clears when the selection moves off that text clip.
+  TextEditingClipIdProvider._({
+    required TextEditingClipIdFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'textEditingClipIdProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$textEditingClipIdHash();
+
+  @override
+  String toString() {
+    return r'textEditingClipIdProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  TextEditingClipId create() => TextEditingClipId();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(String? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<String?>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is TextEditingClipIdProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$textEditingClipIdHash() => r'482f58b83d0be3366776c1bd9cc532d93111e485';
+
+/// Id of the text clip currently being edited inline on the preview, or null.
+/// Automatically clears when the selection moves off that text clip.
+
+final class TextEditingClipIdFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          TextEditingClipId,
+          String?,
+          String?,
+          String?,
+          String
+        > {
+  TextEditingClipIdFamily._()
+    : super(
+        retry: null,
+        name: r'textEditingClipIdProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Id of the text clip currently being edited inline on the preview, or null.
+  /// Automatically clears when the selection moves off that text clip.
+
+  TextEditingClipIdProvider call(String projectId) =>
+      TextEditingClipIdProvider._(argument: projectId, from: this);
+
+  @override
+  String toString() => r'textEditingClipIdProvider';
+}
+
+/// Id of the text clip currently being edited inline on the preview, or null.
+/// Automatically clears when the selection moves off that text clip.
+
+abstract class _$TextEditingClipId extends $Notifier<String?> {
+  late final _$args = ref.$arg as String;
+  String get projectId => _$args;
+
+  String? build(String projectId);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<String?, String?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<String?, String?>,
+              String?,
               Object?,
               Object?
             >;

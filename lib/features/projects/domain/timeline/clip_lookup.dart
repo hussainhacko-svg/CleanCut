@@ -84,7 +84,10 @@ LocatedClip? locateSelection(Project project, TimelineSelection selection) =>
     switch (selection) {
       MainClipSelection(:final clipId) ||
       OverlaySelection(:final clipId) => locateClip(project, clipId),
-      NoSelection() || TransitionSelection() || AudioSelection() => null,
+      NoSelection() ||
+      TransitionSelection() ||
+      TextClipSelection() ||
+      AudioSelection() => null,
     };
 
 /// Returns [project] with visual clip [clipId] (on either the main track or an

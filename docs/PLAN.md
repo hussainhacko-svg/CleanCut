@@ -197,9 +197,9 @@ Each phase ends with a working, tested build and a tag `v0.<phase>.0`.
 - [x] Clip animation: In / Out / Combo presets incl. Ken Burns (CapCut-style layer over the transform; owner changed from baked keyframes)
 
 ### Phase 8 — Text
-- [ ] Text clips on text lane; on-preview editing, drag/scale/rotate
-- [ ] Styles: bundled fonts (OFL), color/gradient, stroke, shadow, background box, spacing, alignment; save presets
-- [ ] Text motion: in / out / loop animation presets with durations
+- [x] **8A:** Text clips on text lane; on-preview inline editing (with Arabic/RTL support), drag/scale/rotate (`TransformGizmo`), basic style (`Font | Color | Spacing` tabs) & bundled CapCut-style Latin + Arabic SIL OFL font pack (24 families)
+- [ ] **8B:** Advanced styles (gradient fill, stroke, shadow, background box + radius) & global saved style presets
+- [ ] **8C:** Text motion: in / out / loop animation presets with durations (Arabic-safe ligature reveals)
 
 ### Phase 9 — Audio
 - [ ] Add audio from device (Photo Picker audio / SAF), extract audio from video

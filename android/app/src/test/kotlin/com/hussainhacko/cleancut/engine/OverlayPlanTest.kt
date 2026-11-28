@@ -57,6 +57,7 @@ class OverlayPlanTest {
                     listOf(PlacedClipSpec(3_000_000, image(3_000_000, "content://ov"))),
                 ),
             ),
+            textTracks = emptyList(),
         )
         val plan = CompositionPlan.of(spec)
         assertTrue(plan.hasOverlays)
@@ -96,6 +97,7 @@ class OverlayPlanTest {
             overlayTracks = listOf(
                 OverlayTrackSpec(listOf(PlacedClipSpec(2_000_000, image(2_000_000, "content://top")))),
             ),
+            textTracks = emptyList(),
         )
         val plan = CompositionPlan.of(spec)
         // Sequence 0 = overlay [2s..4s], sequence 1 = main lane 0 [0..4s], sequence 2 = main lane 1 [3s..7s].
@@ -127,6 +129,7 @@ class OverlayPlanTest {
                 OverlayTrackSpec(listOf(PlacedClipSpec(3_000_000, image(5_000_000, "content://front")))),
                 OverlayTrackSpec(listOf(PlacedClipSpec(5_000_000, image(1_000_000, "content://back")))),
             ),
+            textTracks = emptyList(),
         )
         val plan = CompositionPlan.of(spec)
         // Over the main clip: overlays stay transparent layers.
@@ -151,6 +154,7 @@ class OverlayPlanTest {
             overlayTracks = listOf(
                 OverlayTrackSpec(listOf(PlacedClipSpec(0, image(2_000_000, "content://only")))),
             ),
+            textTracks = emptyList(),
         )
         val plan = CompositionPlan.of(spec)
         assertFalse(plan.isMainActiveAt(1_000_000L))
@@ -168,6 +172,7 @@ class OverlayPlanTest {
             overlayTracks = listOf(
                 OverlayTrackSpec(listOf(PlacedClipSpec(0, video(2_000_000, "content://ov", muted = true)))),
             ),
+            textTracks = emptyList(),
         )
         val plan = CompositionPlan.of(spec)
         assertFalse(plan.overlayTracks.single().hasAudio)
@@ -203,6 +208,7 @@ class OverlayPlanTest {
                             ),
                         ),
                     ),
+                    textTracks = emptyList(),
                 ),
             )
 

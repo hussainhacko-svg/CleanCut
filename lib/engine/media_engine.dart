@@ -19,8 +19,11 @@ export 'package:cleancut/engine/engine_api.g.dart'
         SpecFitMode,
         SpecMaskShape,
         SpecMediaKind,
+        SpecTextAlignment,
         SpecTransitionType,
         SpeedStepSpec,
+        TextClipSpec,
+        TextTrackSpec,
         TransformSampleSpec,
         TransitionSpec,
         WaveformData;

@@ -33,6 +33,7 @@ class TransformGizmo extends StatefulWidget {
     required this.onChanged,
     required this.onChangeEnd,
     this.onChangeStart,
+    this.onDoubleTap,
     this.showFrame = false,
     super.key,
   });
@@ -64,6 +65,9 @@ class TransformGizmo extends StatefulWidget {
 
   /// Called when a gesture starts, before any [onChanged].
   final VoidCallback? onChangeStart;
+
+  /// Optional double-tap callback (e.g. inline text editing on text layers).
+  final VoidCallback? onDoubleTap;
 
   /// Called once when a gesture ends, including when an outside change
   /// (undo, reset, a panel slider) cancels it mid-gesture. Always pairs with
@@ -418,6 +422,7 @@ class _TransformGizmoState extends State<TransformGizmo> {
               child: GestureDetector(
                 key: TransformGizmo.canvasKey,
                 behavior: HitTestBehavior.opaque,
+                onDoubleTap: widget.onDoubleTap,
                 onScaleStart: (d) => _onScaleStart(d, canvasSize),
                 onScaleUpdate: (d) => _onScaleUpdate(d, canvasSize),
                 onScaleEnd: (_) => _onScaleEnd(),

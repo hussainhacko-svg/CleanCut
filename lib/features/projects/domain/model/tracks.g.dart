@@ -79,3 +79,30 @@ Map<String, dynamic> _$AudioTrackToJson(_AudioTrack instance) =>
       'id': instance.id,
       'items': instance.items.map((e) => e.toJson()).toList(),
     };
+
+_PlacedTextClip _$PlacedTextClipFromJson(Map<String, dynamic> json) =>
+    _PlacedTextClip(
+      startUs: (json['startUs'] as num).toInt(),
+      clip: TextClip.fromJson(json['clip'] as Map<String, dynamic>),
+    );
+
+Map<String, dynamic> _$PlacedTextClipToJson(_PlacedTextClip instance) =>
+    <String, dynamic>{
+      'startUs': instance.startUs,
+      'clip': instance.clip.toJson(),
+    };
+
+_TextTrack _$TextTrackFromJson(Map<String, dynamic> json) => _TextTrack(
+  id: json['id'] as String,
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => PlacedTextClip.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <PlacedTextClip>[],
+);
+
+Map<String, dynamic> _$TextTrackToJson(_TextTrack instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'items': instance.items.map((e) => e.toJson()).toList(),
+    };

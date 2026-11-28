@@ -20,6 +20,7 @@ abstract class Project with _$Project {
     @Default(ProjectCanvas()) ProjectCanvas canvas,
     @Default(MainTrack()) MainTrack mainTrack,
     @Default(<LayerTrack>[]) List<LayerTrack> overlayTracks,
+    @Default(<TextTrack>[]) List<TextTrack> textTracks,
     @Default(<AudioTrack>[]) List<AudioTrack> audioTracks,
   }) = _Project;
 
@@ -39,12 +40,16 @@ abstract class Project with _$Project {
   /// 5: clips may have `blur` and `mask` (Phase 6B).
   /// 6: `mainTrack` may have `transitions` between clips (Phase 6C).
   /// 7: clips may have an `animation` (In / Out / Combo, Phase 7B).
-  static const int currentSchemaVersion = 7;
+  /// 8: projects may have `textTracks` (Phase 8A).
+  static const int currentSchemaVersion = 8;
 
   /// Length of the whole edit: the end of the latest track.
   int get durationUs {
     var end = mainTrack.durationUs;
     for (final t in overlayTracks) {
+      if (t.endUs > end) end = t.endUs;
+    }
+    for (final t in textTracks) {
       if (t.endUs > end) end = t.endUs;
     }
     for (final t in audioTracks) {
@@ -57,6 +62,7 @@ abstract class Project with _$Project {
   int get clipCount =>
       mainTrack.clips.length +
       overlayTracks.fold<int>(0, (n, t) => n + t.items.length) +
+      textTracks.fold<int>(0, (n, t) => n + t.items.length) +
       audioTracks.fold<int>(0, (n, t) => n + t.items.length);
 
   /// Broken invariants, as human-readable paths; empty when valid.
@@ -94,6 +100,23 @@ abstract class Project with _$Project {
       }
       // Only valid items have a time range (an invalid speed or length
       // would throw); their own problems are reported above.
+      final valid = [
+        for (final (i, item) in track.items.indexed)
+          if (item.clip.validate().isEmpty) (i, item.range),
+      ];
+      for (final (a, b) in findOverlaps([for (final (_, r) in valid) r])) {
+        problems.add('$path: items ${valid[a].$1} and ${valid[b].$1} overlap');
+      }
+    }
+
+    for (final (t, track) in textTracks.indexed) {
+      final path = 'textTracks[$t]';
+      if (!trackIds.add(track.id)) problems.add('$path: duplicate track id');
+      for (final (i, item) in track.items.indexed) {
+        checkId('$path.items[$i]', item.clip.id);
+        if (item.startUs < 0) problems.add('$path.items[$i]: startUs < 0');
+        problems.addAll(item.clip.validate().map((p) => '$path.items[$i]: $p'));
+      }
       final valid = [
         for (final (i, item) in track.items.indexed)
           if (item.clip.validate().isEmpty) (i, item.range),
