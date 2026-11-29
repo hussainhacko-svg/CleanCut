@@ -170,6 +170,25 @@ TextClipSpec textClipSpecOf(
     },
     letterSpacing: style.letterSpacing,
     lineHeight: style.lineHeight,
+    gradientStartArgb: style.gradient?.startArgb,
+    gradientEndArgb: style.gradient?.endArgb,
+    gradientAngleDegrees: style.gradient?.angleDegrees ?? 0,
+    strokes: [
+      for (final s in style.strokes)
+        TextStrokeSpec(colorArgb: s.colorArgb, width: s.width),
+    ],
+    shadows: [
+      for (final s in style.shadows)
+        TextShadowSpec(
+          colorArgb: s.colorArgb,
+          distance: s.distance,
+          angleDegrees: s.angleDegrees,
+          blur: s.blur,
+        ),
+    ],
+    boxColorArgb: style.background?.colorArgb,
+    boxPadding: style.background?.padding ?? 0,
+    boxCornerRadius: style.background?.cornerRadius ?? 0,
     transform: [
       for (final t in transformSampleTimes(
         clip.transform,

@@ -114,8 +114,13 @@ final class SetTextStyleCommand extends EditCommand {
   Object? get coalesceKey => coalesce ? (SetTextStyleCommand, clipId) : null;
 
   @override
-  Project apply(Project project) =>
-      replaceTextClip(project, clipId, (c) => c.copyWith(style: style));
+  Project apply(Project project) {
+    final problems = style.validate();
+    if (problems.isNotEmpty) {
+      throw InvalidEditException('Invalid text style: ${problems.first}');
+    }
+    return replaceTextClip(project, clipId, (c) => c.copyWith(style: style));
+  }
 }
 
 /// Sets transform values of text clip [clipId] at clip-relative [atUs].

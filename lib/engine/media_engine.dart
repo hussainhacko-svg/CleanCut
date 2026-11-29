@@ -23,6 +23,8 @@ export 'package:cleancut/engine/engine_api.g.dart'
         SpecTransitionType,
         SpeedStepSpec,
         TextClipSpec,
+        TextShadowSpec,
+        TextStrokeSpec,
         TextTrackSpec,
         TransformSampleSpec,
         TransitionSpec,

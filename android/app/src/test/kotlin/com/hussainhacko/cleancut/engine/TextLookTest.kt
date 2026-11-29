@@ -24,6 +24,14 @@ class TextLookTest {
         alignment: SpecTextAlignment = SpecTextAlignment.CENTER,
         letterSpacing: Double = 0.0,
         lineHeight: Double = 1.2,
+        gradientStartArgb: Long? = null,
+        gradientEndArgb: Long? = null,
+        gradientAngleDegrees: Double = 0.0,
+        strokes: List<TextStrokeSpec> = emptyList(),
+        shadows: List<TextShadowSpec> = emptyList(),
+        boxColorArgb: Long? = null,
+        boxPadding: Double = 0.0,
+        boxCornerRadius: Double = 0.0,
         transform: List<TransformSampleSpec> = listOf(TransformSampleSpec(0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0)),
     ) = TextClipSpec(
         startUs = startUs,
@@ -41,6 +49,14 @@ class TextLookTest {
         alignment = alignment,
         letterSpacing = letterSpacing,
         lineHeight = lineHeight,
+        gradientStartArgb = gradientStartArgb,
+        gradientEndArgb = gradientEndArgb,
+        gradientAngleDegrees = gradientAngleDegrees,
+        strokes = strokes,
+        shadows = shadows,
+        boxColorArgb = boxColorArgb,
+        boxPadding = boxPadding,
+        boxCornerRadius = boxCornerRadius,
         transform = transform,
     )
 
@@ -194,5 +210,86 @@ class TextLookTest {
         assertFalse(textOnly.isEmpty)
         assertEquals(3_000_000L, textOnly.durationUs)
         assertEquals(3_000_000L, textOnly.trailingBlankUs)
+    }
+    @Test
+    fun `8B effects map from the spec and clamp bad values`() {
+        val style = PlannedTextStyle.of(
+            textSpec(
+                gradientStartArgb = 0xFFFFFFFFL,
+                gradientEndArgb = 0xFF000000L,
+                gradientAngleDegrees = 90.0,
+                strokes = listOf(
+                    TextStrokeSpec(0xFF000000L, 0.1),
+                    TextStrokeSpec(0xFFFF0000L, 9.0),
+                    TextStrokeSpec(0xFF00FF00L, 0.0),
+                    TextStrokeSpec(0xFF0000FFL, Double.NaN),
+                ),
+                shadows = List(6) { TextShadowSpec(0x99000000L, 2.0, 45.0, -1.0) },
+                boxColorArgb = 0xCC000000L,
+                boxPadding = 5.0,
+                boxCornerRadius = 0.2,
+            ),
+        )
+        assertEquals(PlannedTextGradient(-1, 0xFF000000.toInt(), 90.0), style.gradient)
+        // Zero / NaN widths are dropped; huge widths clamp.
+        assertEquals(listOf(0.1, PlannedTextStyle.MAX_STROKE_WIDTH), style.strokes.map { it.width })
+        assertEquals(PlannedTextStyle.MAX_SHADOWS, style.shadows.size)
+        assertEquals(PlannedTextStyle.MAX_SHADOW_DISTANCE, style.shadows[0].distance, 1e-9)
+        assertEquals(0.0, style.shadows[0].blur, 1e-9)
+        assertEquals(PlannedTextStyle.MAX_BOX_PADDING, style.box?.padding ?: -1.0, 1e-9)
+    }
+
+    @Test
+    fun `no gradient without both colors, no box without a color`() {
+        val style = PlannedTextStyle.of(textSpec(gradientStartArgb = 0xFFFFFFFFL, boxPadding = 0.5))
+        assertNull(style.gradient)
+        assertNull(style.box)
+        assertEquals(0.0, style.effectMarginEm(), 1e-9)
+    }
+
+    @Test
+    fun `strokes stack outward`() {
+        val style = PlannedTextStyle(
+            strokes = listOf(PlannedTextStroke(0, 0.1), PlannedTextStroke(0, 0.05), PlannedTextStroke(0, 0.2)),
+        )
+        assertEquals(0.1, style.strokeExtentEm(0), 1e-9)
+        assertEquals(0.15, style.strokeExtentEm(1), 1e-9)
+        assertEquals(0.35, style.totalStrokeEm, 1e-9)
+        assertEquals(0.0, PlannedTextStyle().totalStrokeEm, 1e-9)
+    }
+
+    @Test
+    fun `effect margin covers strokes, shadow offset plus blur spread, and stroked box padding`() {
+        val shadow = PlannedTextShadow(0, distance = 0.2, angleDegrees = 0.0, blur = 0.1)
+        val style = PlannedTextStyle(strokes = listOf(PlannedTextStroke(0, 0.1)), shadows = listOf(shadow))
+        assertEquals(0.1 + 0.2 + 0.1 * PlannedTextStyle.BLUR_SPREAD_FACTOR, style.effectMarginEm(), 1e-9)
+        assertEquals(0.1 + 0.9, style.copy(box = PlannedTextBox(0, 0.9, 0.0)).effectMarginEm(), 1e-9)
+    }
+
+    @Test
+    fun `shadow offset follows its angle with y down`() {
+        val (dx, dy) = PlannedTextShadow(0, 0.1, 90.0, 0.0).offsetEm()
+        assertEquals(0.0, dx, 1e-9)
+        assertEquals(0.1, dy, 1e-9)
+    }
+
+    @Test
+    fun `gradient end points span the box along the angle`() {
+        val horizontal = PlannedTextGradient(0, 0, 0.0).endPoints(200.0, 100.0)
+        assertEquals(listOf(0.0, 50.0, 200.0, 50.0), horizontal.map { Math.round(it * 1e6) / 1e6 })
+        val vertical = PlannedTextGradient(0, 0, 90.0).endPoints(200.0, 100.0)
+        assertEquals(listOf(100.0, 0.0, 100.0, 100.0), vertical.map { Math.round(it * 1e6) / 1e6 })
+        // 45 degrees reaches the box corners' projection on the diagonal.
+        val diag = PlannedTextGradient(0, 0, 45.0).endPoints(100.0, 100.0)
+        assertEquals(0.0, diag[0], 1e-9)
+        assertEquals(100.0, diag[3], 1e-9)
+    }
+
+    @Test
+    fun `effects take part in the texture cache key`() {
+        val base = PlannedTextStyle.of(textSpec())
+        val stroked = PlannedTextStyle.of(textSpec(strokes = listOf(TextStrokeSpec(0xFF000000L, 0.1))))
+        assertNotEquals(base, stroked)
+        assertEquals(stroked, PlannedTextStyle.of(textSpec(strokes = listOf(TextStrokeSpec(0xFF000000L, 0.1)))))
     }
 }

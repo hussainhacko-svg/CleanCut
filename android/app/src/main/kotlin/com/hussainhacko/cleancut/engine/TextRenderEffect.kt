@@ -2,8 +2,12 @@ package com.hussainhacko.cleancut.engine
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.opengl.GLES20
 import android.opengl.GLUtils
@@ -132,6 +136,81 @@ internal object TextBitmapRasterizer {
         val logicalHeightPx: Double,
     )
 
+    /** Draws [layout] with box, shadows, strokes (outermost first) and fill, in that order. */
+    private fun drawStyled(
+        canvas: Canvas,
+        layout: StaticLayout,
+        paint: TextPaint,
+        style: PlannedTextStyle,
+        emPx: Float,
+    ) {
+        val w = layout.width.toFloat()
+        val h = layout.height.toFloat()
+
+        style.box?.let { box ->
+            if ((box.colorArgb ushr 24) != 0) {
+                val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = box.colorArgb }
+                val p = ((style.totalStrokeEm + box.padding) * emPx).toFloat()
+                val rect = RectF(-p, -p, w + p, h + p)
+                val radius = min((box.cornerRadius * emPx).toFloat(), min(rect.width(), rect.height()) * 0.5f)
+                canvas.drawRoundRect(rect, radius, radius, boxPaint)
+            }
+        }
+
+        val silhouetteWidth = (style.totalStrokeEm * emPx * 2.0).toFloat()
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeCap = Paint.Cap.ROUND
+        for (shadow in style.shadows) {
+            if ((shadow.colorArgb ushr 24) == 0) continue
+            val (dx, dy) = shadow.offsetEm()
+            paint.shader = null
+            paint.color = shadow.colorArgb
+            paint.style = if (silhouetteWidth > 0f) Paint.Style.FILL_AND_STROKE else Paint.Style.FILL
+            paint.strokeWidth = silhouetteWidth
+            paint.maskFilter = if (shadow.blur > 0.0) {
+                BlurMaskFilter((shadow.blur * emPx).toFloat().coerceAtLeast(0.5f), BlurMaskFilter.Blur.NORMAL)
+            } else {
+                null
+            }
+            canvas.save()
+            canvas.translate((dx * emPx).toFloat(), (dy * emPx).toFloat())
+            layout.draw(canvas)
+            canvas.restore()
+        }
+        paint.maskFilter = null
+
+        // Strokes stack outward: draw the widest ring first so inner rings sit on top.
+        for (i in style.strokes.indices.reversed()) {
+            paint.shader = null
+            paint.color = style.strokes[i].colorArgb
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = (style.strokeExtentEm(i) * emPx * 2.0).toFloat()
+            layout.draw(canvas)
+        }
+
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 0f
+        val gradient = style.gradient
+        if (gradient != null) {
+            val pts = gradient.endPoints(w.toDouble(), h.toDouble())
+            paint.color = 0xFF000000.toInt()
+            paint.shader = LinearGradient(
+                pts[0].toFloat(),
+                pts[1].toFloat(),
+                pts[2].toFloat(),
+                pts[3].toFloat(),
+                gradient.startArgb,
+                gradient.endArgb,
+                Shader.TileMode.CLAMP,
+            )
+        } else {
+            paint.shader = null
+            paint.color = style.colorArgb
+        }
+        layout.draw(canvas)
+        paint.shader = null
+    }
+
     fun rasterize(
         context: Context,
         text: String,
@@ -187,8 +266,11 @@ internal object TextBitmapRasterizer {
             measureLayout
         }
 
-        // Pad generously for italic overhangs, Arabic diacritics/ascenders, and underline strokes.
-        val pad = ceil(fontSizePx * scale * 0.25f).toInt().coerceAtLeast(8)
+        // Pad generously for italic overhangs, Arabic diacritics/ascenders, and underline strokes,
+        // plus a symmetric margin for the box, strokes and shadows (keeps the quad centered).
+        val emPx = fontSizePx * scale
+        val basePad = ceil(emPx * 0.25f).toInt().coerceAtLeast(8)
+        val pad = basePad + ceil(style.effectMarginEm() * emPx).toInt()
         val rawW = finalLayout.width + pad * 2
         val rawH = finalLayout.height + pad * 2
         val clampScale = min(1f, MAX_BITMAP_SIDE.toFloat() / max(rawW, rawH).coerceAtLeast(1))
@@ -199,7 +281,7 @@ internal object TextBitmapRasterizer {
         val canvas = Canvas(bitmap)
         if (clampScale < 1f) canvas.scale(clampScale, clampScale)
         canvas.translate(pad.toFloat(), pad.toFloat())
-        finalLayout.draw(canvas)
+        drawStyled(canvas, finalLayout, paint, style, emPx)
 
         val effectiveScale = scale * clampScale
         return RasterizedText(

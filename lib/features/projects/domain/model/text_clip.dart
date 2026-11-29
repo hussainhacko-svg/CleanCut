@@ -1,4 +1,5 @@
 import 'package:cleancut/features/projects/domain/model/clip_transform.dart';
+import 'package:cleancut/features/projects/domain/model/text_effects.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/model/time.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -67,7 +68,10 @@ abstract final class TextStyleLimits {
       : defaultLineHeight;
 }
 
-/// Visual styling of a [TextClip] (Phase 8A core properties; extended in 8B).
+/// Visual styling of a [TextClip]: Phase 8A core properties plus the 8B
+/// gradient fill, stacked strokes and shadows, and background box.
+///
+/// Style values are constant over the whole clip (no keyframes).
 @freezed
 abstract class TextStyleSpec with _$TextStyleSpec {
   /// Creates a text style.
@@ -98,6 +102,20 @@ abstract class TextStyleSpec with _$TextStyleSpec {
 
     /// Line-height multiplier (`0.8..2.5`).
     @Default(TextStyleLimits.defaultLineHeight) double lineHeight,
+
+    /// Gradient fill replacing [colorArgb] while set.
+    TextGradient? gradient,
+
+    /// Outline rings, innermost first (at most
+    /// [TextEffectLimits.maxStrokes]).
+    @Default(<TextStroke>[]) List<TextStroke> strokes,
+
+    /// Drop shadows, drawn in list order (at most
+    /// [TextEffectLimits.maxShadows]).
+    @Default(<TextShadow>[]) List<TextShadow> shadows,
+
+    /// Box behind the text block, or none.
+    TextBackground? background,
   }) = _TextStyleSpec;
 
   const new _();
@@ -124,6 +142,18 @@ abstract class TextStyleSpec with _$TextStyleSpec {
         lineHeight > TextStyleLimits.maxLineHeight) {
       problems.add('style.lineHeight: out of range ($lineHeight)');
     }
+    if (strokes.length > TextEffectLimits.maxStrokes) {
+      problems.add('style.strokes: too many (${strokes.length})');
+    }
+    if (shadows.length > TextEffectLimits.maxShadows) {
+      problems.add('style.shadows: too many (${shadows.length})');
+    }
+    problems.addAll([
+      ...?gradient?.validate().map((p) => 'style.$p'),
+      for (final s in strokes) ...s.validate().map((p) => 'style.$p'),
+      for (final s in shadows) ...s.validate().map((p) => 'style.$p'),
+      ...?background?.validate().map((p) => 'style.$p'),
+    ]);
     return problems;
   }
 }

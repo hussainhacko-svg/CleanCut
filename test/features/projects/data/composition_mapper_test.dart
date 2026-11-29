@@ -12,6 +12,7 @@ import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/project_canvas.dart';
 import 'package:cleancut/features/projects/domain/model/speed_curve.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
+import 'package:cleancut/features/projects/domain/model/text_effects.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -433,7 +434,59 @@ void main() {
         expect(mapped.alignment, SpecTextAlignment.right);
         expect(mapped.transform.first.opacity, 0);
         expect(mapped.transform.last.opacity, 1);
+        expect(mapped.gradientStartArgb, isNull);
+        expect(mapped.strokes, isEmpty);
+        expect(mapped.shadows, isEmpty);
+        expect(mapped.boxColorArgb, isNull);
       },
     );
+
+    test('maps 8B gradient, strokes, shadows and background box', () {
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 1000000,
+        style: TextStyleSpec(
+          gradient: TextGradient(
+            startArgb: 0xFF111111,
+            endArgb: 0xFF222222,
+            angleDegrees: 45,
+          ),
+          strokes: [
+            TextStroke(width: 0.1),
+            TextStroke(colorArgb: 0xFFFFFFFF, width: 0.05),
+          ],
+          shadows: [
+            TextShadow(
+              colorArgb: 0x80000000,
+              distance: 0.2,
+              angleDegrees: 90,
+              blur: 0.3,
+            ),
+          ],
+          background: TextBackground(
+            colorArgb: 0xCC123456,
+            padding: 0.4,
+            cornerRadius: 0.5,
+          ),
+        ),
+      );
+      final mapped = textClipSpecOf(clip, startUs: 0, fps: 30);
+      expect(mapped.gradientStartArgb, 0xFF111111);
+      expect(mapped.gradientEndArgb, 0xFF222222);
+      expect(mapped.gradientAngleDegrees, 45);
+      expect(
+        [for (final s in mapped.strokes) (s.colorArgb, s.width)],
+        [(0xFF000000, 0.1), (0xFFFFFFFF, 0.05)],
+      );
+      final shadow = mapped.shadows.single;
+      expect(
+        (shadow.colorArgb, shadow.distance, shadow.angleDegrees, shadow.blur),
+        (0x80000000, 0.2, 90.0, 0.3),
+      );
+      expect(mapped.boxColorArgb, 0xCC123456);
+      expect(mapped.boxPadding, 0.4);
+      expect(mapped.boxCornerRadius, 0.5);
+    });
   });
 }

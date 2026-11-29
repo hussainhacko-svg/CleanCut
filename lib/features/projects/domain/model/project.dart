@@ -41,7 +41,9 @@ abstract class Project with _$Project {
   /// 6: `mainTrack` may have `transitions` between clips (Phase 6C).
   /// 7: clips may have an `animation` (In / Out / Combo, Phase 7B).
   /// 8: projects may have `textTracks` (Phase 8A).
-  static const int currentSchemaVersion = 8;
+  /// 9: text styles may have `gradient`, `strokes`, `shadows` and
+  ///    `background` (Phase 8B).
+  static const int currentSchemaVersion = 9;
 
   /// Length of the whole edit: the end of the latest track.
   int get durationUs {

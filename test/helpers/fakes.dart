@@ -7,9 +7,12 @@ import 'package:cleancut/engine/media_engine.dart';
 import 'package:cleancut/features/media_import/domain/media_picker.dart';
 import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
+import 'package:cleancut/features/projects/domain/model/text_style_preset.dart';
 import 'package:cleancut/features/projects/domain/project_repository.dart';
+import 'package:cleancut/features/projects/domain/text_preset_repository.dart';
 import 'package:cleancut/features/projects/presentation/playback/playback_controller.dart';
 import 'package:cleancut/features/projects/presentation/project_providers.dart';
+import 'package:cleancut/features/projects/presentation/text_preset_providers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -208,18 +211,41 @@ class FakeMediaEngine implements MediaEngine {
   }
 }
 
+/// In-memory [TextPresetRepository]; [saves] counts `saveAll` calls.
+class InMemoryTextPresetRepository implements TextPresetRepository {
+  /// Creates a store holding [presets].
+  new([List<TextStylePreset> presets = const []]) : presets = [...presets];
+
+  /// Stored presets.
+  List<TextStylePreset> presets;
+
+  /// Number of `saveAll` calls.
+  int saves = 0;
+
+  @override
+  Future<List<TextStylePreset>> loadAll() async => [...presets];
+
+  @override
+  Future<void> saveAll(List<TextStylePreset> presets) async {
+    saves++;
+    this.presets = [...presets];
+  }
+}
+
 /// Test doubles wired into a [ProviderScope].
 class TestEnv {
   new({Iterable<Project> projects = const []})
     : repo = InMemoryProjectRepository(projects);
 
   final InMemoryProjectRepository repo;
+  final textPresets = InMemoryTextPresetRepository();
   final picker = FakeMediaPicker();
   final engine = FakeMediaEngine();
   final String Function() ids = sequentialIds('new');
 
   List<Override> get overrides => [
     projectRepositoryProvider.overrideWith((ref) async => repo),
+    textPresetRepositoryProvider.overrideWith((ref) async => textPresets),
     mediaPickerProvider.overrideWithValue(picker),
     mediaEngineProvider.overrideWithValue(engine),
     idGeneratorProvider.overrideWithValue(ids),

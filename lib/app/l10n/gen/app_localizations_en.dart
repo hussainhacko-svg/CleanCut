@@ -842,4 +842,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textLineHeightInvalid => 'Enter a value from 0.8 to 2.5.';
+
+  @override
+  String get textTabPresets => 'Presets';
+
+  @override
+  String get textTabStroke => 'Stroke';
+
+  @override
+  String get textTabShadow => 'Shadow';
+
+  @override
+  String get textTabBox => 'Box';
+
+  @override
+  String get textFillSolid => 'Solid';
+
+  @override
+  String get textFillGradient => 'Gradient';
+
+  @override
+  String get textGradientStart => 'Start';
+
+  @override
+  String get textGradientEnd => 'End';
+
+  @override
+  String get textAngleLabel => 'Angle';
+
+  @override
+  String get textStrokeWidthLabel => 'Width';
+
+  @override
+  String get textShadowDistanceLabel => 'Distance';
+
+  @override
+  String get textShadowBlurLabel => 'Blur';
+
+  @override
+  String get textBoxPaddingLabel => 'Padding';
+
+  @override
+  String get textBoxRadiusLabel => 'Radius';
+
+  @override
+  String get textAddStroke => 'Add stroke';
+
+  @override
+  String get textAddShadow => 'Add shadow';
+
+  @override
+  String get textAddBox => 'Add background box';
+
+  @override
+  String get textRemoveLayer => 'Remove';
+
+  @override
+  String textStrokeLayer(int index) {
+    return 'Stroke $index';
+  }
+
+  @override
+  String textShadowLayer(int index) {
+    return 'Shadow $index';
+  }
+
+  @override
+  String get textPresetSave => 'Save style';
+
+  @override
+  String get textPresetSaved => 'Style saved to presets';
+
+  @override
+  String get textPresetDelete => 'Delete saved style';
+
+  @override
+  String textPresetLabel(int index) {
+    return 'Style preset $index';
+  }
+
+  @override
+  String textSavedPresetLabel(int index) {
+    return 'Saved style $index';
+  }
 }

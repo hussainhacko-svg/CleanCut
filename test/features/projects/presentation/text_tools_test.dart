@@ -241,6 +241,57 @@ void main() {
   );
 
   testWidgets(
+    'Style presets reach the engine, undo, and save app-wide (Phase 8B)',
+    (tester) async {
+      final initial = AddTextCommand(
+        text: 'Title',
+        atUs: 0,
+        newId: () => 't0',
+        newTrackId: () => 'tt0',
+      ).apply(project(mainSeconds: [6]));
+      await pumpEditor(tester, initial: initial);
+
+      await tester.tap(find.byType(LanePill));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Style'));
+      await tester.pumpAndSettle();
+      final presetsTab = find.text('Presets');
+      await tester.ensureVisible(presetsTab);
+      await tester.tap(presetsTab);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey(('textPreset', 'builtin.subtitle'))),
+      );
+      await tester.pump();
+      final style = present(tester).textTracks.single.items.single.clip.style;
+      expect(style.strokes, hasLength(1));
+      expect(style.colorArgb, 0xFFFFE14D);
+      final mapped = env.engine.specs.last.textTracks.single.clips.single;
+      expect(mapped.strokes.single.width, closeTo(0.12, 1e-9));
+      expect(mapped.colorArgb, 0xFFFFE14D);
+
+      await tester.tap(find.byKey(const ValueKey('textPresetSave')));
+      await tester.pumpAndSettle();
+      expect(env.textPresets.presets, hasLength(1));
+      expect(env.textPresets.presets.single.look.strokes, style.strokes);
+
+      // Undo restores the plain style; the saved preset stays app-wide.
+      await tester.tap(find.byTooltip('Undo'));
+      await tester.pump();
+      expect(
+        present(tester).textTracks.single.items.single.clip.style.strokes,
+        isEmpty,
+      );
+      expect(env.textPresets.presets, hasLength(1));
+      expect(
+        find.byKey(ValueKey(('textPreset', env.textPresets.presets.single.id))),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
     'Selecting an existing text clip shows Edit/Style dock and opens Edit',
     (tester) async {
       final initial = AddTextCommand(
