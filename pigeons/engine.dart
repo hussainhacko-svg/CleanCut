@@ -308,7 +308,36 @@ class OverlayTrackSpec {
 /// Horizontal alignment of lines within a text clip (Phase 8A).
 enum SpecTextAlignment { left, center, right }
 
-/// One text clip placed on a text track (Phase 8A).
+/// One outline ring of a text clip (Phase 8B). Sizes are fractions of the
+/// font size.
+class TextStrokeSpec {
+  TextStrokeSpec({required this.colorArgb, required this.width});
+
+  final int colorArgb;
+
+  /// Ring thickness; strokes stack outward in list order.
+  final double width;
+}
+
+/// One drop shadow of a text clip (Phase 8B). Sizes are fractions of the
+/// font size.
+class TextShadowSpec {
+  TextShadowSpec({
+    required this.colorArgb,
+    required this.distance,
+    required this.angleDegrees,
+    required this.blur,
+  });
+
+  final int colorArgb;
+  final double distance;
+
+  /// Offset direction (0 = right, 90 = down).
+  final double angleDegrees;
+  final double blur;
+}
+
+/// One text clip placed on a text track (Phase 8A, styles extended in 8B).
 class TextClipSpec {
   TextClipSpec({
     required this.startUs,
@@ -326,6 +355,14 @@ class TextClipSpec {
     required this.alignment,
     required this.letterSpacing,
     required this.lineHeight,
+    this.gradientStartArgb,
+    this.gradientEndArgb,
+    required this.gradientAngleDegrees,
+    required this.strokes,
+    required this.shadows,
+    this.boxColorArgb,
+    required this.boxPadding,
+    required this.boxCornerRadius,
     required this.transform,
   });
 
@@ -366,6 +403,30 @@ class TextClipSpec {
 
   /// Line-height multiplier.
   final double lineHeight;
+
+  /// Gradient fill start color; with [gradientEndArgb] replaces [colorArgb].
+  final int? gradientStartArgb;
+
+  /// Gradient fill end color.
+  final int? gradientEndArgb;
+
+  /// Gradient direction (0 = left to right, 90 = top to bottom).
+  final double gradientAngleDegrees;
+
+  /// Outline rings, innermost first.
+  final List<TextStrokeSpec> strokes;
+
+  /// Drop shadows, drawn in list order.
+  final List<TextShadowSpec> shadows;
+
+  /// Background box color, or null for no box.
+  final int? boxColorArgb;
+
+  /// Box padding as a fraction of the font size.
+  final double boxPadding;
+
+  /// Box corner radius as a fraction of the font size.
+  final double boxCornerRadius;
 
   /// Clip-relative transform samples; one sample means constant.
   final List<TransformSampleSpec> transform;

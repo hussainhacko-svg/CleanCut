@@ -7,6 +7,7 @@ import 'package:cleancut/features/projects/data/project_codec.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transition.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
+import 'package:cleancut/features/projects/domain/model/text_effects.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
 import 'package:cleancut/features/projects/domain/project_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +84,82 @@ void main() {
       expect(migrated.textTracks, isEmpty);
     });
 
+    test('round-trips 8B text effects and migrates v8 text to v9', () {
+      final base = project(mainSeconds: [4]);
+      TextTrack track(TextStyleSpec style) => TextTrack(
+        id: 'tt0',
+        items: [
+          PlacedTextClip(
+            startUs: 0,
+            clip: TextClip(
+              id: 't0',
+              text: 'Hi',
+              durationUs: 2000000,
+              style: style,
+            ),
+          ),
+        ],
+      );
+      final styled = base.copyWith(
+        textTracks: [
+          track(
+            const TextStyleSpec(
+              gradient: TextGradient(angleDegrees: 30),
+              strokes: [
+                TextStroke(colorArgb: 0xFFFF0000, width: 0.1),
+                TextStroke(),
+              ],
+              shadows: [TextShadow(distance: 0.2, angleDegrees: 270, blur: 0)],
+              background: TextBackground(padding: 0.5, cornerRadius: 1),
+            ),
+          ),
+        ],
+      );
+      expect(codec.decode(codec.encode(styled)), styled);
+
+      // A v8 style has none of the 8B keys.
+      final v8Json = jsonDecode(
+        codec.encode(base.copyWith(textTracks: [track(const TextStyleSpec())])),
+      ) as Map<String, dynamic>;
+      v8Json['schemaVersion'] = 8;
+      final track0 = (v8Json['textTracks'] as List).single as Map;
+      final item0 = (track0['items'] as List).single as Map;
+      final style = (item0['clip'] as Map)['style'] as Map<String, dynamic>
+        ..remove('gradient')
+        ..remove('strokes')
+        ..remove('shadows')
+        ..remove('background');
+      expect(style.containsKey('strokes'), isFalse);
+      final migrated = codec.decode(jsonEncode(v8Json));
+      expect(migrated.schemaVersion, Project.currentSchemaVersion);
+      final migratedStyle = migrated.textTracks.single.items.single.clip.style;
+      expect(migratedStyle, const TextStyleSpec());
+      expect(migratedStyle.strokes, isEmpty);
+      expect(migratedStyle.gradient, isNull);
+    });
+
+    test('rejects text styles with out-of-range effects', () {
+      final bad = project(mainSeconds: [1]).copyWith(
+        textTracks: const [
+          TextTrack(
+            id: 'tt0',
+            items: [
+              PlacedTextClip(
+                startUs: 0,
+                clip: TextClip(
+                  id: 't0',
+                  text: 'x',
+                  durationUs: 1000000,
+                  style: TextStyleSpec(strokes: [TextStroke(width: 5)]),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(() => codec.decode(codec.encode(bad)), throwsFormatException);
+    });
+
     test('rejects files from a newer app', () {
       final json = project().toJson()..['schemaVersion'] = 99;
       expect(
@@ -104,9 +181,9 @@ void main() {
     });
 
     test('runs migrations in order up to the current version', () {
-      // Simulates a future schema 9 whose project name moved twice.
+      // Simulates a future schema 10 whose project name moved twice.
       final migrating = ProjectCodec(
-        currentVersion: 9,
+        currentVersion: 10,
         migrations: {
           1: (json) => {...json, 'title': json['label']},
           2: (json) => {...json, 'name': json['title']},
@@ -116,6 +193,7 @@ void main() {
           6: (json) => json,
           7: (json) => json,
           8: (json) => json,
+          9: (json) => json,
         },
       );
       final v1 = project().toJson()
@@ -123,7 +201,7 @@ void main() {
         ..['label'] = 'Old'
         ..['schemaVersion'] = 1;
       final migrated = migrating.migrate(v1);
-      expect(migrated['schemaVersion'], 9);
+      expect(migrated['schemaVersion'], 10);
       expect(migrated['name'], 'Old');
     });
 

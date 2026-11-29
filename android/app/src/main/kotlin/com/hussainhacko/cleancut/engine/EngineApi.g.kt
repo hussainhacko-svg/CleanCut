@@ -1037,7 +1037,109 @@ data class OverlayTrackSpec (
 }
 
 /**
- * One text clip placed on a text track (Phase 8A).
+ * One outline ring of a text clip (Phase 8B). Sizes are fractions of the
+ * font size.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class TextStrokeSpec (
+  val colorArgb: Long,
+  /** Ring thickness; strokes stack outward in list order. */
+  val width: Double
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): TextStrokeSpec {
+      val colorArgb = pigeonVar_list[0] as Long
+      val width = pigeonVar_list[1] as Double
+      return TextStrokeSpec(colorArgb, width)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      colorArgb,
+      width,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as TextStrokeSpec
+    return EngineApiPigeonUtils.deepEquals(this.colorArgb, other.colorArgb) && EngineApiPigeonUtils.deepEquals(this.width, other.width)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.colorArgb)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.width)
+    return result
+  }
+  override fun toString(): String {
+    return "TextStrokeSpec(colorArgb=$colorArgb, width=$width)"
+  }
+}
+
+/**
+ * One drop shadow of a text clip (Phase 8B). Sizes are fractions of the
+ * font size.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class TextShadowSpec (
+  val colorArgb: Long,
+  val distance: Double,
+  /** Offset direction (0 = right, 90 = down). */
+  val angleDegrees: Double,
+  val blur: Double
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): TextShadowSpec {
+      val colorArgb = pigeonVar_list[0] as Long
+      val distance = pigeonVar_list[1] as Double
+      val angleDegrees = pigeonVar_list[2] as Double
+      val blur = pigeonVar_list[3] as Double
+      return TextShadowSpec(colorArgb, distance, angleDegrees, blur)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      colorArgb,
+      distance,
+      angleDegrees,
+      blur,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as TextShadowSpec
+    return EngineApiPigeonUtils.deepEquals(this.colorArgb, other.colorArgb) && EngineApiPigeonUtils.deepEquals(this.distance, other.distance) && EngineApiPigeonUtils.deepEquals(this.angleDegrees, other.angleDegrees) && EngineApiPigeonUtils.deepEquals(this.blur, other.blur)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.colorArgb)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.distance)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.angleDegrees)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.blur)
+    return result
+  }
+  override fun toString(): String {
+    return "TextShadowSpec(colorArgb=$colorArgb, distance=$distance, angleDegrees=$angleDegrees, blur=$blur)"
+  }
+}
+
+/**
+ * One text clip placed on a text track (Phase 8A, styles extended in 8B).
  *
  * Generated class from Pigeon that represents data sent in messages.
  */
@@ -1068,6 +1170,22 @@ data class TextClipSpec (
   val letterSpacing: Double,
   /** Line-height multiplier. */
   val lineHeight: Double,
+  /** Gradient fill start color; with [gradientEndArgb] replaces [colorArgb]. */
+  val gradientStartArgb: Long? = null,
+  /** Gradient fill end color. */
+  val gradientEndArgb: Long? = null,
+  /** Gradient direction (0 = left to right, 90 = top to bottom). */
+  val gradientAngleDegrees: Double,
+  /** Outline rings, innermost first. */
+  val strokes: List<TextStrokeSpec>,
+  /** Drop shadows, drawn in list order. */
+  val shadows: List<TextShadowSpec>,
+  /** Background box color, or null for no box. */
+  val boxColorArgb: Long? = null,
+  /** Box padding as a fraction of the font size. */
+  val boxPadding: Double,
+  /** Box corner radius as a fraction of the font size. */
+  val boxCornerRadius: Double,
   /** Clip-relative transform samples; one sample means constant. */
   val transform: List<TransformSampleSpec>
 )
@@ -1089,8 +1207,16 @@ data class TextClipSpec (
       val alignment = pigeonVar_list[12] as SpecTextAlignment
       val letterSpacing = pigeonVar_list[13] as Double
       val lineHeight = pigeonVar_list[14] as Double
-      val transform = pigeonVar_list[15] as List<TransformSampleSpec>
-      return TextClipSpec(startUs, durationUs, text, fontId, fontAsset, boldFontAsset, isVariableFont, fontSize, colorArgb, bold, italic, underline, alignment, letterSpacing, lineHeight, transform)
+      val gradientStartArgb = pigeonVar_list[15] as Long?
+      val gradientEndArgb = pigeonVar_list[16] as Long?
+      val gradientAngleDegrees = pigeonVar_list[17] as Double
+      val strokes = pigeonVar_list[18] as List<TextStrokeSpec>
+      val shadows = pigeonVar_list[19] as List<TextShadowSpec>
+      val boxColorArgb = pigeonVar_list[20] as Long?
+      val boxPadding = pigeonVar_list[21] as Double
+      val boxCornerRadius = pigeonVar_list[22] as Double
+      val transform = pigeonVar_list[23] as List<TransformSampleSpec>
+      return TextClipSpec(startUs, durationUs, text, fontId, fontAsset, boldFontAsset, isVariableFont, fontSize, colorArgb, bold, italic, underline, alignment, letterSpacing, lineHeight, gradientStartArgb, gradientEndArgb, gradientAngleDegrees, strokes, shadows, boxColorArgb, boxPadding, boxCornerRadius, transform)
     }
   }
   fun toList(): List<Any?> {
@@ -1110,6 +1236,14 @@ data class TextClipSpec (
       alignment,
       letterSpacing,
       lineHeight,
+      gradientStartArgb,
+      gradientEndArgb,
+      gradientAngleDegrees,
+      strokes,
+      shadows,
+      boxColorArgb,
+      boxPadding,
+      boxCornerRadius,
       transform,
     )
   }
@@ -1121,7 +1255,7 @@ data class TextClipSpec (
       return true
     }
     val other = other as TextClipSpec
-    return EngineApiPigeonUtils.deepEquals(this.startUs, other.startUs) && EngineApiPigeonUtils.deepEquals(this.durationUs, other.durationUs) && EngineApiPigeonUtils.deepEquals(this.text, other.text) && EngineApiPigeonUtils.deepEquals(this.fontId, other.fontId) && EngineApiPigeonUtils.deepEquals(this.fontAsset, other.fontAsset) && EngineApiPigeonUtils.deepEquals(this.boldFontAsset, other.boldFontAsset) && EngineApiPigeonUtils.deepEquals(this.isVariableFont, other.isVariableFont) && EngineApiPigeonUtils.deepEquals(this.fontSize, other.fontSize) && EngineApiPigeonUtils.deepEquals(this.colorArgb, other.colorArgb) && EngineApiPigeonUtils.deepEquals(this.bold, other.bold) && EngineApiPigeonUtils.deepEquals(this.italic, other.italic) && EngineApiPigeonUtils.deepEquals(this.underline, other.underline) && EngineApiPigeonUtils.deepEquals(this.alignment, other.alignment) && EngineApiPigeonUtils.deepEquals(this.letterSpacing, other.letterSpacing) && EngineApiPigeonUtils.deepEquals(this.lineHeight, other.lineHeight) && EngineApiPigeonUtils.deepEquals(this.transform, other.transform)
+    return EngineApiPigeonUtils.deepEquals(this.startUs, other.startUs) && EngineApiPigeonUtils.deepEquals(this.durationUs, other.durationUs) && EngineApiPigeonUtils.deepEquals(this.text, other.text) && EngineApiPigeonUtils.deepEquals(this.fontId, other.fontId) && EngineApiPigeonUtils.deepEquals(this.fontAsset, other.fontAsset) && EngineApiPigeonUtils.deepEquals(this.boldFontAsset, other.boldFontAsset) && EngineApiPigeonUtils.deepEquals(this.isVariableFont, other.isVariableFont) && EngineApiPigeonUtils.deepEquals(this.fontSize, other.fontSize) && EngineApiPigeonUtils.deepEquals(this.colorArgb, other.colorArgb) && EngineApiPigeonUtils.deepEquals(this.bold, other.bold) && EngineApiPigeonUtils.deepEquals(this.italic, other.italic) && EngineApiPigeonUtils.deepEquals(this.underline, other.underline) && EngineApiPigeonUtils.deepEquals(this.alignment, other.alignment) && EngineApiPigeonUtils.deepEquals(this.letterSpacing, other.letterSpacing) && EngineApiPigeonUtils.deepEquals(this.lineHeight, other.lineHeight) && EngineApiPigeonUtils.deepEquals(this.gradientStartArgb, other.gradientStartArgb) && EngineApiPigeonUtils.deepEquals(this.gradientEndArgb, other.gradientEndArgb) && EngineApiPigeonUtils.deepEquals(this.gradientAngleDegrees, other.gradientAngleDegrees) && EngineApiPigeonUtils.deepEquals(this.strokes, other.strokes) && EngineApiPigeonUtils.deepEquals(this.shadows, other.shadows) && EngineApiPigeonUtils.deepEquals(this.boxColorArgb, other.boxColorArgb) && EngineApiPigeonUtils.deepEquals(this.boxPadding, other.boxPadding) && EngineApiPigeonUtils.deepEquals(this.boxCornerRadius, other.boxCornerRadius) && EngineApiPigeonUtils.deepEquals(this.transform, other.transform)
   }
 
   override fun hashCode(): Int {
@@ -1141,11 +1275,19 @@ data class TextClipSpec (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.alignment)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.letterSpacing)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.lineHeight)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.gradientStartArgb)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.gradientEndArgb)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.gradientAngleDegrees)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.strokes)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.shadows)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.boxColorArgb)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.boxPadding)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.boxCornerRadius)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.transform)
     return result
   }
   override fun toString(): String {
-    return "TextClipSpec(startUs=$startUs, durationUs=$durationUs, text=$text, fontId=$fontId, fontAsset=$fontAsset, boldFontAsset=$boldFontAsset, isVariableFont=$isVariableFont, fontSize=$fontSize, colorArgb=$colorArgb, bold=$bold, italic=$italic, underline=$underline, alignment=$alignment, letterSpacing=$letterSpacing, lineHeight=$lineHeight, transform=$transform)"
+    return "TextClipSpec(startUs=$startUs, durationUs=$durationUs, text=$text, fontId=$fontId, fontAsset=$fontAsset, boldFontAsset=$boldFontAsset, isVariableFont=$isVariableFont, fontSize=$fontSize, colorArgb=$colorArgb, bold=$bold, italic=$italic, underline=$underline, alignment=$alignment, letterSpacing=$letterSpacing, lineHeight=$lineHeight, gradientStartArgb=$gradientStartArgb, gradientEndArgb=$gradientEndArgb, gradientAngleDegrees=$gradientAngleDegrees, strokes=$strokes, shadows=$shadows, boxColorArgb=$boxColorArgb, boxPadding=$boxPadding, boxCornerRadius=$boxCornerRadius, transform=$transform)"
   }
 }
 
@@ -1465,25 +1607,35 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       147.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextClipSpec.fromList(it)
+          TextStrokeSpec.fromList(it)
         }
       }
       148.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextTrackSpec.fromList(it)
+          TextShadowSpec.fromList(it)
         }
       }
       149.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          CompositionSpec.fromList(it)
+          TextClipSpec.fromList(it)
         }
       }
       150.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlayerStateEvent.fromList(it)
+          TextTrackSpec.fromList(it)
         }
       }
       151.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          CompositionSpec.fromList(it)
+        }
+      }
+      152.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerStateEvent.fromList(it)
+        }
+      }
+      153.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           WaveformData.fromList(it)
         }
@@ -1565,24 +1717,32 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is TextClipSpec -> {
+      is TextStrokeSpec -> {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is TextTrackSpec -> {
+      is TextShadowSpec -> {
         stream.write(148)
         writeValue(stream, value.toList())
       }
-      is CompositionSpec -> {
+      is TextClipSpec -> {
         stream.write(149)
         writeValue(stream, value.toList())
       }
-      is PlayerStateEvent -> {
+      is TextTrackSpec -> {
         stream.write(150)
         writeValue(stream, value.toList())
       }
-      is WaveformData -> {
+      is CompositionSpec -> {
         stream.write(151)
+        writeValue(stream, value.toList())
+      }
+      is PlayerStateEvent -> {
+        stream.write(152)
+        writeValue(stream, value.toList())
+      }
+      is WaveformData -> {
+        stream.write(153)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)

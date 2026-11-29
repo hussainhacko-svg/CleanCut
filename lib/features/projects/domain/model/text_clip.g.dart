@@ -24,6 +24,22 @@ _TextStyleSpec _$TextStyleSpecFromJson(
   lineHeight:
       (json['lineHeight'] as num?)?.toDouble() ??
       TextStyleLimits.defaultLineHeight,
+  gradient: json['gradient'] == null
+      ? null
+      : TextGradient.fromJson(json['gradient'] as Map<String, dynamic>),
+  strokes:
+      (json['strokes'] as List<dynamic>?)
+          ?.map((e) => TextStroke.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <TextStroke>[],
+  shadows:
+      (json['shadows'] as List<dynamic>?)
+          ?.map((e) => TextShadow.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <TextShadow>[],
+  background: json['background'] == null
+      ? null
+      : TextBackground.fromJson(json['background'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$TextStyleSpecToJson(_TextStyleSpec instance) =>
@@ -37,6 +53,10 @@ Map<String, dynamic> _$TextStyleSpecToJson(_TextStyleSpec instance) =>
       'alignment': _$TextAlignmentEnumMap[instance.alignment]!,
       'letterSpacing': instance.letterSpacing,
       'lineHeight': instance.lineHeight,
+      'gradient': instance.gradient?.toJson(),
+      'strokes': instance.strokes.map((e) => e.toJson()).toList(),
+      'shadows': instance.shadows.map((e) => e.toJson()).toList(),
+      'background': instance.background?.toJson(),
     };
 
 const _$TextAlignmentEnumMap = {

@@ -13,6 +13,7 @@ class ToolPanel extends StatelessWidget {
     required this.title,
     required this.onClose,
     required this.child,
+    this.header,
     this.onReset,
     super.key,
   });
@@ -25,6 +26,10 @@ class ToolPanel extends StatelessWidget {
 
   /// Restores the default; null shows Reset disabled.
   final VoidCallback? onReset;
+
+  /// Optional widget pinned below the title bar (e.g. tab strip) while [child]
+  /// scrolls inside a constrained sheet.
+  final Widget? header;
 
   /// The panel's controls.
   final Widget child;
@@ -40,7 +45,7 @@ class ToolPanel extends StatelessWidget {
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 0, 14),
+        padding: const EdgeInsetsDirectional.only(top: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,7 +90,13 @@ class ToolPanel extends StatelessWidget {
                 ],
               ),
             ),
-            child,
+            ?header,
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsetsDirectional.only(bottom: 14),
+                child: child,
+              ),
+            ),
           ],
         ),
       ),

@@ -5,7 +5,9 @@ import 'package:cleancut/core/theme/accent_gradient.dart';
 import 'package:cleancut/core/theme/app_tokens.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
+import 'package:cleancut/features/projects/domain/model/text_style_preset.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/panel_widgets.dart';
+import 'package:cleancut/features/projects/presentation/editor/panels/text_effect_tabs.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/tool_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,8 +15,13 @@ import 'package:flutter/services.dart';
 /// Filter mode in the Font tab of [TextStylePanel].
 enum _FontFilter { all, arabic, latin }
 
-/// Text style tool panel (Phase 8A): Font (with All / Arabic / Latin filter),
-/// Color + keyframable Opacity, and Spacing / Alignment / Bold-Italic-Underline.
+/// Tabs of [TextStylePanel], in display order.
+enum _Tab { font, presets, color, stroke, shadow, box, spacing }
+
+/// Text style tool panel: Font (with All / Arabic / Latin filter), Presets
+/// (built-in + app-wide saved looks), Color (solid or 2-color gradient) +
+/// keyframable Opacity, stacked Strokes and Shadows, background Box, and
+/// Spacing / Alignment / Bold-Italic-Underline (Phases 8A + 8B).
 class TextStylePanel extends StatefulWidget {
   /// Creates the panel.
   const new({
@@ -31,6 +38,9 @@ class TextStylePanel extends StatefulWidget {
     required this.onOpacityDragEnd,
     required this.onToggleOpacityKeyframe,
     required this.onClose,
+    this.savedPresets = const [],
+    this.onSavePreset,
+    this.onDeletePreset,
     super.key,
   });
 
@@ -74,24 +84,44 @@ class TextStylePanel extends StatefulWidget {
   /// Closes the panel.
   final VoidCallback onClose;
 
+  /// App-wide user-saved presets, newest first.
+  final List<TextStylePreset> savedPresets;
+
+  /// Saves a look to the app-wide presets.
+  final ValueChanged<TextLook>? onSavePreset;
+
+  /// Deletes saved preset id.
+  final ValueChanged<String>? onDeletePreset;
+
   @override
   State<TextStylePanel> createState() => _TextStylePanelState();
 }
 
 class _TextStylePanelState extends State<TextStylePanel> {
-  int _tab = 0;
+  _Tab _tab = _Tab.font;
   late _FontFilter _fontFilter = widget.containsArabic
       ? _FontFilter.arabic
       : _FontFilter.all;
 
   TextStyleSpec get _style => widget.style;
 
+  TextStyleEdits get _edits => (
+    onChanged: widget.onStyleChanged,
+    onSet: widget.onStyleSet,
+    onDragEnd: widget.onStyleDragEnd,
+  );
+
   bool get _canResetTab => switch (_tab) {
-    0 => _style.fontId != TextFont.defaultId,
-    1 =>
+    _Tab.font => _style.fontId != TextFont.defaultId,
+    _Tab.presets => false,
+    _Tab.color =>
       _style.colorArgb != TextStyleLimits.defaultColorArgb ||
+          _style.gradient != null ||
           (widget.opacity - 1.0).abs() > 1e-4,
-    _ =>
+    _Tab.stroke => _style.strokes.isNotEmpty,
+    _Tab.shadow => _style.shadows.isNotEmpty,
+    _Tab.box => _style.background != null,
+    _Tab.spacing =>
       _style.fontSize != TextStyleLimits.defaultFontSize ||
           _style.letterSpacing != 0.0 ||
           _style.lineHeight != TextStyleLimits.defaultLineHeight ||
@@ -103,18 +133,30 @@ class _TextStylePanelState extends State<TextStylePanel> {
 
   void _resetTab() {
     switch (_tab) {
-      case 0:
+      case _Tab.font:
         widget.onStyleSet(_style.copyWith(fontId: TextFont.defaultId));
-      case 1:
-        if (_style.colorArgb != TextStyleLimits.defaultColorArgb) {
+      case _Tab.presets:
+        break;
+      case _Tab.color:
+        if (_style.colorArgb != TextStyleLimits.defaultColorArgb ||
+            _style.gradient != null) {
           widget.onStyleSet(
-            _style.copyWith(colorArgb: TextStyleLimits.defaultColorArgb),
+            _style.copyWith(
+              colorArgb: TextStyleLimits.defaultColorArgb,
+              gradient: null,
+            ),
           );
         }
         if ((widget.opacity - 1.0).abs() > 1e-4) {
           widget.onOpacitySet(1);
         }
-      case 2:
+      case _Tab.stroke:
+        widget.onStyleSet(_style.copyWith(strokes: const []));
+      case _Tab.shadow:
+        widget.onStyleSet(_style.copyWith(shadows: const []));
+      case _Tab.box:
+        widget.onStyleSet(_style.copyWith(background: null));
+      case _Tab.spacing:
         widget.onStyleSet(
           _style.copyWith(
             fontSize: TextStyleLimits.defaultFontSize,
@@ -146,7 +188,7 @@ class _TextStylePanelState extends State<TextStylePanel> {
       initialText: '$pct',
       parse: (s) {
         final v = double.tryParse(s);
-        if (v == null || v < 0 || v > 100) return null;
+        if (v == null || !v.isFinite || v < 0 || v > 100) return null;
         return v / 100;
       },
     );
@@ -164,7 +206,7 @@ class _TextStylePanelState extends State<TextStylePanel> {
       initialText: '$display',
       parse: (s) {
         final v = double.tryParse(s);
-        if (v == null || v < 2 || v > 35) return null;
+        if (v == null || !v.isFinite || v < 2 || v > 35) return null;
         return v / 100;
       },
     );
@@ -184,7 +226,7 @@ class _TextStylePanelState extends State<TextStylePanel> {
       initialText: '$display',
       parse: (s) {
         final v = double.tryParse(s);
-        if (v == null || v < -10 || v > 50) return null;
+        if (v == null || !v.isFinite || v < -10 || v > 50) return null;
         return v / 100;
       },
     );
@@ -204,6 +246,7 @@ class _TextStylePanelState extends State<TextStylePanel> {
       parse: (s) {
         final v = double.tryParse(s);
         if (v == null ||
+            !v.isFinite ||
             v < TextStyleLimits.minLineHeight ||
             v > TextStyleLimits.maxLineHeight) {
           return null;
@@ -223,23 +266,44 @@ class _TextStylePanelState extends State<TextStylePanel> {
       title: l10n.textStyleTitle,
       onClose: widget.onClose,
       onReset: _canResetTab ? _resetTab : null,
-      child: Column(
+      header: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PanelTabs(
-            labels: [l10n.textTabFont, l10n.textTabColor, l10n.textTabSpacing],
-            selected: _tab,
-            onSelect: (i) => setState(() => _tab = i),
+            labels: [
+              for (final tab in _Tab.values)
+                switch (tab) {
+                  _Tab.font => l10n.textTabFont,
+                  _Tab.presets => l10n.textTabPresets,
+                  _Tab.color => l10n.textTabColor,
+                  _Tab.stroke => l10n.textTabStroke,
+                  _Tab.shadow => l10n.textTabShadow,
+                  _Tab.box => l10n.textTabBox,
+                  _Tab.spacing => l10n.textTabSpacing,
+                },
+            ],
+            selected: _tab.index,
+            onSelect: (i) => setState(() => _tab = _Tab.values[i]),
           ),
           const SizedBox(height: 6),
-          switch (_tab) {
-            0 => _buildFontTab(context, l10n),
-            1 => _buildColorTab(context, l10n),
-            _ => _buildSpacingTab(context, l10n),
-          },
         ],
       ),
+      child: switch (_tab) {
+        _Tab.font => _buildFontTab(context, l10n),
+        _Tab.presets => TextPresetsTab(
+          style: _style,
+          savedPresets: widget.savedPresets,
+          onApply: (look) => widget.onStyleSet(look.applyTo(_style)),
+          onSave: widget.onSavePreset,
+          onDelete: widget.onDeletePreset,
+        ),
+        _Tab.color => _buildColorTab(context, l10n),
+        _Tab.stroke => TextStrokeTab(style: _style, edits: _edits),
+        _Tab.shadow => TextShadowTab(style: _style, edits: _edits),
+        _Tab.box => TextBoxTab(style: _style, edits: _edits),
+        _Tab.spacing => _buildSpacingTab(context, l10n),
+      },
     );
   }
 
@@ -262,7 +326,7 @@ class _TextStylePanelState extends State<TextStylePanel> {
                 (_FontFilter.arabic, l10n.textFontFilterArabic),
                 (_FontFilter.latin, l10n.textFontFilterLatin),
               ]) ...[
-                _FilterChipButton(
+                TextChoiceChip(
                   label: label,
                   selected: _fontFilter == filter,
                   onTap: () => setState(() => _fontFilter = filter),
@@ -373,13 +437,7 @@ class _TextStylePanelState extends State<TextStylePanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ColorSwatchRow(
-          selectedArgb: _style.colorArgb,
-          onSelect: (argb) {
-            unawaited(HapticFeedback.selectionClick());
-            widget.onStyleSet(_style.copyWith(colorArgb: argb));
-          },
-        ),
+        TextFillSection(style: _style, edits: _edits),
         const SizedBox(height: 4),
         GradientSliderRow(
           label: l10n.textOpacityLabel,
@@ -555,57 +613,6 @@ class _TextStylePanelState extends State<TextStylePanel> {
           onTapValue: () => unawaited(_editLineHeight()),
         ),
       ],
-    );
-  }
-}
-
-class _FilterChipButton extends StatelessWidget {
-  const new({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: selected
-                    ? scheme.primary.withValues(alpha: 0.18)
-                    : scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: selected ? scheme.primary : scheme.outlineVariant,
-                ),
-              ),
-              child: Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11,
-                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  fontVariations: [FontVariation.weight(selected ? 700 : 500)],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

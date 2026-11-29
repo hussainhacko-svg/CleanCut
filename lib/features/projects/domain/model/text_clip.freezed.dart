@@ -25,7 +25,13 @@ mixin _$TextStyleSpec {
  bool get underline;/// Horizontal alignment of lines within the text box.
  TextAlignment get alignment;/// Extra tracking in em units (`-0.1..0.5`; 0 = font default).
  double get letterSpacing;/// Line-height multiplier (`0.8..2.5`).
- double get lineHeight;
+ double get lineHeight;/// Gradient fill replacing [colorArgb] while set.
+ TextGradient? get gradient;/// Outline rings, innermost first (at most
+/// [TextEffectLimits.maxStrokes]).
+ List<TextStroke> get strokes;/// Drop shadows, drawn in list order (at most
+/// [TextEffectLimits.maxShadows]).
+ List<TextShadow> get shadows;/// Box behind the text block, or none.
+ TextBackground? get background;
 /// Create a copy of TextStyleSpec
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -39,20 +45,20 @@ $TextStyleSpecCopyWith<TextStyleSpec> get copyWith => _$TextStyleSpecCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as TextStyleSpec;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TextStyleSpec&&(identical(other.fontId, _this.fontId) || other.fontId == _this.fontId)&&(identical(other.fontSize, _this.fontSize) || other.fontSize == _this.fontSize)&&(identical(other.colorArgb, _this.colorArgb) || other.colorArgb == _this.colorArgb)&&(identical(other.bold, _this.bold) || other.bold == _this.bold)&&(identical(other.italic, _this.italic) || other.italic == _this.italic)&&(identical(other.underline, _this.underline) || other.underline == _this.underline)&&(identical(other.alignment, _this.alignment) || other.alignment == _this.alignment)&&(identical(other.letterSpacing, _this.letterSpacing) || other.letterSpacing == _this.letterSpacing)&&(identical(other.lineHeight, _this.lineHeight) || other.lineHeight == _this.lineHeight));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TextStyleSpec&&(identical(other.fontId, _this.fontId) || other.fontId == _this.fontId)&&(identical(other.fontSize, _this.fontSize) || other.fontSize == _this.fontSize)&&(identical(other.colorArgb, _this.colorArgb) || other.colorArgb == _this.colorArgb)&&(identical(other.bold, _this.bold) || other.bold == _this.bold)&&(identical(other.italic, _this.italic) || other.italic == _this.italic)&&(identical(other.underline, _this.underline) || other.underline == _this.underline)&&(identical(other.alignment, _this.alignment) || other.alignment == _this.alignment)&&(identical(other.letterSpacing, _this.letterSpacing) || other.letterSpacing == _this.letterSpacing)&&(identical(other.lineHeight, _this.lineHeight) || other.lineHeight == _this.lineHeight)&&(identical(other.gradient, _this.gradient) || other.gradient == _this.gradient)&&const DeepCollectionEquality().equals(other.strokes, _this.strokes)&&const DeepCollectionEquality().equals(other.shadows, _this.shadows)&&(identical(other.background, _this.background) || other.background == _this.background));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as TextStyleSpec;
-  return Object.hash(runtimeType,_this.fontId,_this.fontSize,_this.colorArgb,_this.bold,_this.italic,_this.underline,_this.alignment,_this.letterSpacing,_this.lineHeight);
+  return Object.hash(runtimeType,_this.fontId,_this.fontSize,_this.colorArgb,_this.bold,_this.italic,_this.underline,_this.alignment,_this.letterSpacing,_this.lineHeight,_this.gradient,const DeepCollectionEquality().hash(_this.strokes),const DeepCollectionEquality().hash(_this.shadows),_this.background);
 }
 
 @override
 String toString() {
   final _this = this as TextStyleSpec;
-  return 'TextStyleSpec(fontId: ${_this.fontId}, fontSize: ${_this.fontSize}, colorArgb: ${_this.colorArgb}, bold: ${_this.bold}, italic: ${_this.italic}, underline: ${_this.underline}, alignment: ${_this.alignment}, letterSpacing: ${_this.letterSpacing}, lineHeight: ${_this.lineHeight})';
+  return 'TextStyleSpec(fontId: ${_this.fontId}, fontSize: ${_this.fontSize}, colorArgb: ${_this.colorArgb}, bold: ${_this.bold}, italic: ${_this.italic}, underline: ${_this.underline}, alignment: ${_this.alignment}, letterSpacing: ${_this.letterSpacing}, lineHeight: ${_this.lineHeight}, gradient: ${_this.gradient}, strokes: ${_this.strokes}, shadows: ${_this.shadows}, background: ${_this.background})';
 }
 
 
@@ -63,11 +69,11 @@ abstract mixin class $TextStyleSpecCopyWith<$Res>  {
   factory $TextStyleSpecCopyWith(TextStyleSpec value, $Res Function(TextStyleSpec) _then) = _$TextStyleSpecCopyWithImpl;
 @useResult
 $Res call({
- String fontId, double fontSize, int colorArgb, bool bold, bool italic, bool underline, TextAlignment alignment, double letterSpacing, double lineHeight
+ String fontId, double fontSize, int colorArgb, bool bold, bool italic, bool underline, TextAlignment alignment, double letterSpacing, double lineHeight, TextGradient? gradient, List<TextStroke> strokes, List<TextShadow> shadows, TextBackground? background
 });
 
 
-
+$TextGradientCopyWith<$Res>? get gradient;$TextBackgroundCopyWith<$Res>? get background;
 
 }
 /// @nodoc
@@ -80,7 +86,7 @@ class _$TextStyleSpecCopyWithImpl<$Res>
 
 /// Create a copy of TextStyleSpec
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? fontId = null,Object? fontSize = null,Object? colorArgb = null,Object? bold = null,Object? italic = null,Object? underline = null,Object? alignment = null,Object? letterSpacing = null,Object? lineHeight = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? fontId = null,Object? fontSize = null,Object? colorArgb = null,Object? bold = null,Object? italic = null,Object? underline = null,Object? alignment = null,Object? letterSpacing = null,Object? lineHeight = null,Object? gradient = freezed,Object? strokes = null,Object? shadows = null,Object? background = freezed,}) {
   return _then(TextStyleSpec(
 fontId: null == fontId ? _self.fontId : fontId // ignore: cast_nullable_to_non_nullable
 as String,fontSize: null == fontSize ? _self.fontSize : fontSize // ignore: cast_nullable_to_non_nullable
@@ -91,10 +97,38 @@ as bool,underline: null == underline ? _self.underline : underline // ignore: ca
 as bool,alignment: null == alignment ? _self.alignment : alignment // ignore: cast_nullable_to_non_nullable
 as TextAlignment,letterSpacing: null == letterSpacing ? _self.letterSpacing : letterSpacing // ignore: cast_nullable_to_non_nullable
 as double,lineHeight: null == lineHeight ? _self.lineHeight : lineHeight // ignore: cast_nullable_to_non_nullable
-as double,
+as double,gradient: freezed == gradient ? _self.gradient : gradient // ignore: cast_nullable_to_non_nullable
+as TextGradient?,strokes: null == strokes ? _self.strokes : strokes // ignore: cast_nullable_to_non_nullable
+as List<TextStroke>,shadows: null == shadows ? _self.shadows : shadows // ignore: cast_nullable_to_non_nullable
+as List<TextShadow>,background: freezed == background ? _self.background : background // ignore: cast_nullable_to_non_nullable
+as TextBackground?,
   ));
 }
+/// Create a copy of TextStyleSpec
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TextGradientCopyWith<$Res>? get gradient {
+    if (_self.gradient == null) {
+    return null;
+  }
 
+  return $TextGradientCopyWith<$Res>(_self.gradient!, (value) {
+    return _then(_self.copyWith(gradient: value));
+  });
+}/// Create a copy of TextStyleSpec
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TextBackgroundCopyWith<$Res>? get background {
+    if (_self.background == null) {
+    return null;
+  }
+
+  return $TextBackgroundCopyWith<$Res>(_self.background!, (value) {
+    return _then(_self.copyWith(background: value));
+  });
+}
 }
 
 
@@ -176,10 +210,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String fontId,  double fontSize,  int colorArgb,  bool bold,  bool italic,  bool underline,  TextAlignment alignment,  double letterSpacing,  double lineHeight)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String fontId,  double fontSize,  int colorArgb,  bool bold,  bool italic,  bool underline,  TextAlignment alignment,  double letterSpacing,  double lineHeight,  TextGradient? gradient,  List<TextStroke> strokes,  List<TextShadow> shadows,  TextBackground? background)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TextStyleSpec() when $default != null:
-return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.italic,_that.underline,_that.alignment,_that.letterSpacing,_that.lineHeight);case _:
+return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.italic,_that.underline,_that.alignment,_that.letterSpacing,_that.lineHeight,_that.gradient,_that.strokes,_that.shadows,_that.background);case _:
   return orElse();
 
 }
@@ -197,10 +231,10 @@ return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.ita
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String fontId,  double fontSize,  int colorArgb,  bool bold,  bool italic,  bool underline,  TextAlignment alignment,  double letterSpacing,  double lineHeight)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String fontId,  double fontSize,  int colorArgb,  bool bold,  bool italic,  bool underline,  TextAlignment alignment,  double letterSpacing,  double lineHeight,  TextGradient? gradient,  List<TextStroke> strokes,  List<TextShadow> shadows,  TextBackground? background)  $default,) {final _that = this;
 switch (_that) {
 case _TextStyleSpec():
-return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.italic,_that.underline,_that.alignment,_that.letterSpacing,_that.lineHeight);case _:
+return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.italic,_that.underline,_that.alignment,_that.letterSpacing,_that.lineHeight,_that.gradient,_that.strokes,_that.shadows,_that.background);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -217,10 +251,10 @@ return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.ita
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String fontId,  double fontSize,  int colorArgb,  bool bold,  bool italic,  bool underline,  TextAlignment alignment,  double letterSpacing,  double lineHeight)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String fontId,  double fontSize,  int colorArgb,  bool bold,  bool italic,  bool underline,  TextAlignment alignment,  double letterSpacing,  double lineHeight,  TextGradient? gradient,  List<TextStroke> strokes,  List<TextShadow> shadows,  TextBackground? background)?  $default,) {final _that = this;
 switch (_that) {
 case _TextStyleSpec() when $default != null:
-return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.italic,_that.underline,_that.alignment,_that.letterSpacing,_that.lineHeight);case _:
+return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.italic,_that.underline,_that.alignment,_that.letterSpacing,_that.lineHeight,_that.gradient,_that.strokes,_that.shadows,_that.background);case _:
   return null;
 
 }
@@ -232,7 +266,7 @@ return $default(_that.fontId,_that.fontSize,_that.colorArgb,_that.bold,_that.ita
 @JsonSerializable()
 
 class _TextStyleSpec extends TextStyleSpec {
-  const _TextStyleSpec({this.fontId = TextFont.defaultId, this.fontSize = TextStyleLimits.defaultFontSize, this.colorArgb = TextStyleLimits.defaultColorArgb, this.bold = false, this.italic = false, this.underline = false, this.alignment = TextAlignment.center, this.letterSpacing = 0.0, this.lineHeight = TextStyleLimits.defaultLineHeight}): super._();
+  const _TextStyleSpec({this.fontId = TextFont.defaultId, this.fontSize = TextStyleLimits.defaultFontSize, this.colorArgb = TextStyleLimits.defaultColorArgb, this.bold = false, this.italic = false, this.underline = false, this.alignment = TextAlignment.center, this.letterSpacing = 0.0, this.lineHeight = TextStyleLimits.defaultLineHeight, this.gradient,  List<TextStroke> strokes = const <TextStroke>[],  List<TextShadow> shadows = const <TextShadow>[], this.background}): _strokes = strokes,_shadows = shadows,super._();
   factory _TextStyleSpec.fromJson(Map<String, dynamic> json) => _$TextStyleSpecFromJson(json);
 
 /// Bundled font id from [TextFont.all].
@@ -253,6 +287,32 @@ class _TextStyleSpec extends TextStyleSpec {
 @override@JsonKey() final  double letterSpacing;
 /// Line-height multiplier (`0.8..2.5`).
 @override@JsonKey() final  double lineHeight;
+/// Gradient fill replacing [colorArgb] while set.
+@override final  TextGradient? gradient;
+/// Outline rings, innermost first (at most
+/// [TextEffectLimits.maxStrokes]).
+ final  List<TextStroke> _strokes;
+/// Outline rings, innermost first (at most
+/// [TextEffectLimits.maxStrokes]).
+@override@JsonKey() List<TextStroke> get strokes {
+  if (_strokes is EqualUnmodifiableListView) return _strokes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_strokes);
+}
+
+/// Drop shadows, drawn in list order (at most
+/// [TextEffectLimits.maxShadows]).
+ final  List<TextShadow> _shadows;
+/// Drop shadows, drawn in list order (at most
+/// [TextEffectLimits.maxShadows]).
+@override@JsonKey() List<TextShadow> get shadows {
+  if (_shadows is EqualUnmodifiableListView) return _shadows;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_shadows);
+}
+
+/// Box behind the text block, or none.
+@override final  TextBackground? background;
 
 /// Create a copy of TextStyleSpec
 /// with the given fields replaced by the non-null parameter values.
@@ -267,18 +327,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TextStyleSpec&&(identical(other.fontId, fontId) || other.fontId == fontId)&&(identical(other.fontSize, fontSize) || other.fontSize == fontSize)&&(identical(other.colorArgb, colorArgb) || other.colorArgb == colorArgb)&&(identical(other.bold, bold) || other.bold == bold)&&(identical(other.italic, italic) || other.italic == italic)&&(identical(other.underline, underline) || other.underline == underline)&&(identical(other.alignment, alignment) || other.alignment == alignment)&&(identical(other.letterSpacing, letterSpacing) || other.letterSpacing == letterSpacing)&&(identical(other.lineHeight, lineHeight) || other.lineHeight == lineHeight));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TextStyleSpec&&(identical(other.fontId, fontId) || other.fontId == fontId)&&(identical(other.fontSize, fontSize) || other.fontSize == fontSize)&&(identical(other.colorArgb, colorArgb) || other.colorArgb == colorArgb)&&(identical(other.bold, bold) || other.bold == bold)&&(identical(other.italic, italic) || other.italic == italic)&&(identical(other.underline, underline) || other.underline == underline)&&(identical(other.alignment, alignment) || other.alignment == alignment)&&(identical(other.letterSpacing, letterSpacing) || other.letterSpacing == letterSpacing)&&(identical(other.lineHeight, lineHeight) || other.lineHeight == lineHeight)&&(identical(other.gradient, gradient) || other.gradient == gradient)&&const DeepCollectionEquality().equals(other.strokes, _strokes)&&const DeepCollectionEquality().equals(other.shadows, _shadows)&&(identical(other.background, background) || other.background == background));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,fontId,fontSize,colorArgb,bold,italic,underline,alignment,letterSpacing,lineHeight);
+    return Object.hash(runtimeType,fontId,fontSize,colorArgb,bold,italic,underline,alignment,letterSpacing,lineHeight,gradient,const DeepCollectionEquality().hash(_strokes),const DeepCollectionEquality().hash(_shadows),background);
 }
 
 @override
 String toString() {
-    return 'TextStyleSpec(fontId: $fontId, fontSize: $fontSize, colorArgb: $colorArgb, bold: $bold, italic: $italic, underline: $underline, alignment: $alignment, letterSpacing: $letterSpacing, lineHeight: $lineHeight)';
+    return 'TextStyleSpec(fontId: $fontId, fontSize: $fontSize, colorArgb: $colorArgb, bold: $bold, italic: $italic, underline: $underline, alignment: $alignment, letterSpacing: $letterSpacing, lineHeight: $lineHeight, gradient: $gradient, strokes: $strokes, shadows: $shadows, background: $background)';
 }
 
 
@@ -289,11 +349,11 @@ abstract mixin class _$TextStyleSpecCopyWith<$Res> implements $TextStyleSpecCopy
   factory _$TextStyleSpecCopyWith(_TextStyleSpec value, $Res Function(_TextStyleSpec) _then) = __$TextStyleSpecCopyWithImpl;
 @override @useResult
 $Res call({
- String fontId, double fontSize, int colorArgb, bool bold, bool italic, bool underline, TextAlignment alignment, double letterSpacing, double lineHeight
+ String fontId, double fontSize, int colorArgb, bool bold, bool italic, bool underline, TextAlignment alignment, double letterSpacing, double lineHeight, TextGradient? gradient, List<TextStroke> strokes, List<TextShadow> shadows, TextBackground? background
 });
 
 
-
+@override $TextGradientCopyWith<$Res>? get gradient;@override $TextBackgroundCopyWith<$Res>? get background;
 
 }
 /// @nodoc
@@ -306,7 +366,7 @@ class __$TextStyleSpecCopyWithImpl<$Res>
 
 /// Create a copy of TextStyleSpec
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? fontId = null,Object? fontSize = null,Object? colorArgb = null,Object? bold = null,Object? italic = null,Object? underline = null,Object? alignment = null,Object? letterSpacing = null,Object? lineHeight = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? fontId = null,Object? fontSize = null,Object? colorArgb = null,Object? bold = null,Object? italic = null,Object? underline = null,Object? alignment = null,Object? letterSpacing = null,Object? lineHeight = null,Object? gradient = freezed,Object? strokes = null,Object? shadows = null,Object? background = freezed,}) {
   return _then(_TextStyleSpec(
 fontId: null == fontId ? _self.fontId : fontId // ignore: cast_nullable_to_non_nullable
 as String,fontSize: null == fontSize ? _self.fontSize : fontSize // ignore: cast_nullable_to_non_nullable
@@ -317,11 +377,39 @@ as bool,underline: null == underline ? _self.underline : underline // ignore: ca
 as bool,alignment: null == alignment ? _self.alignment : alignment // ignore: cast_nullable_to_non_nullable
 as TextAlignment,letterSpacing: null == letterSpacing ? _self.letterSpacing : letterSpacing // ignore: cast_nullable_to_non_nullable
 as double,lineHeight: null == lineHeight ? _self.lineHeight : lineHeight // ignore: cast_nullable_to_non_nullable
-as double,
+as double,gradient: freezed == gradient ? _self.gradient : gradient // ignore: cast_nullable_to_non_nullable
+as TextGradient?,strokes: null == strokes ? _self._strokes : strokes // ignore: cast_nullable_to_non_nullable
+as List<TextStroke>,shadows: null == shadows ? _self._shadows : shadows // ignore: cast_nullable_to_non_nullable
+as List<TextShadow>,background: freezed == background ? _self.background : background // ignore: cast_nullable_to_non_nullable
+as TextBackground?,
   ));
 }
 
+/// Create a copy of TextStyleSpec
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TextGradientCopyWith<$Res>? get gradient {
+    if (_self.gradient == null) {
+    return null;
+  }
 
+  return $TextGradientCopyWith<$Res>(_self.gradient!, (value) {
+    return _then(_self.copyWith(gradient: value));
+  });
+}/// Create a copy of TextStyleSpec
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TextBackgroundCopyWith<$Res>? get background {
+    if (_self.background == null) {
+    return null;
+  }
+
+  return $TextBackgroundCopyWith<$Res>(_self.background!, (value) {
+    return _then(_self.copyWith(background: value));
+  });
+}
 }
 
 

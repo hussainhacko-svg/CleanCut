@@ -1629,6 +1629,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a value from 0.8 to 2.5.'**
   String get textLineHeightInvalid;
+
+  /// No description provided for @textTabPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets'**
+  String get textTabPresets;
+
+  /// No description provided for @textTabStroke.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke'**
+  String get textTabStroke;
+
+  /// No description provided for @textTabShadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow'**
+  String get textTabShadow;
+
+  /// No description provided for @textTabBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Box'**
+  String get textTabBox;
+
+  /// No description provided for @textFillSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get textFillSolid;
+
+  /// No description provided for @textFillGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradient'**
+  String get textFillGradient;
+
+  /// No description provided for @textGradientStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get textGradientStart;
+
+  /// No description provided for @textGradientEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get textGradientEnd;
+
+  /// No description provided for @textAngleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Angle'**
+  String get textAngleLabel;
+
+  /// No description provided for @textStrokeWidthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get textStrokeWidthLabel;
+
+  /// No description provided for @textShadowDistanceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get textShadowDistanceLabel;
+
+  /// No description provided for @textShadowBlurLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur'**
+  String get textShadowBlurLabel;
+
+  /// No description provided for @textBoxPaddingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Padding'**
+  String get textBoxPaddingLabel;
+
+  /// No description provided for @textBoxRadiusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Radius'**
+  String get textBoxRadiusLabel;
+
+  /// No description provided for @textAddStroke.
+  ///
+  /// In en, this message translates to:
+  /// **'Add stroke'**
+  String get textAddStroke;
+
+  /// No description provided for @textAddShadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add shadow'**
+  String get textAddShadow;
+
+  /// No description provided for @textAddBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Add background box'**
+  String get textAddBox;
+
+  /// No description provided for @textRemoveLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get textRemoveLayer;
+
+  /// Accessibility label of one stacked text outline.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke {index}'**
+  String textStrokeLayer(int index);
+
+  /// Accessibility label of one stacked text shadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow {index}'**
+  String textShadowLayer(int index);
+
+  /// No description provided for @textPresetSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save style'**
+  String get textPresetSave;
+
+  /// No description provided for @textPresetSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Style saved to presets'**
+  String get textPresetSaved;
+
+  /// No description provided for @textPresetDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete saved style'**
+  String get textPresetDelete;
+
+  /// Accessibility label of a built-in text style preset tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Style preset {index}'**
+  String textPresetLabel(int index);
+
+  /// Accessibility label of a user-saved text style preset tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved style {index}'**
+  String textSavedPresetLabel(int index);
 }
 
 class _AppLocalizationsDelegate

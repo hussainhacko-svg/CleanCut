@@ -1,10 +1,51 @@
 package com.hussainhacko.cleancut.engine
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+
+/** One outline ring; [width] is a fraction of the font size (Phase 8B). */
+data class PlannedTextStroke(val colorArgb: Int, val width: Double)
+
+/**
+ * One drop shadow (Phase 8B). [distance] and [blur] are fractions of the font size;
+ * [angleDegrees] is the offset direction (0 = right, 90 = down).
+ */
+data class PlannedTextShadow(
+    val colorArgb: Int,
+    val distance: Double,
+    val angleDegrees: Double,
+    val blur: Double,
+) {
+    /** Offset in font-size units (x right, y down). */
+    fun offsetEm(): Pair<Double, Double> {
+        val rad = angleDegrees * PI / 180.0
+        return Pair(distance * cos(rad), distance * sin(rad))
+    }
+}
+
+/** Two-color linear gradient fill (Phase 8B). */
+data class PlannedTextGradient(val startArgb: Int, val endArgb: Int, val angleDegrees: Double) {
+    /**
+     * End points `(x0, y0, x1, y1)` of the gradient line across a [width]×[height] box (y down),
+     * through its center, long enough that the end colors land on the box's extreme corners.
+     */
+    fun endPoints(width: Double, height: Double): DoubleArray {
+        val rad = angleDegrees * PI / 180.0
+        val dx = cos(rad)
+        val dy = sin(rad)
+        val half = abs(width * 0.5 * dx) + abs(height * 0.5 * dy)
+        val cx = width * 0.5
+        val cy = height * 0.5
+        return doubleArrayOf(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half)
+    }
+}
+
+/** Background box behind the whole text block (Phase 8B); sizes in font-size units. */
+data class PlannedTextBox(val colorArgb: Int, val padding: Double, val cornerRadius: Double)
 
 /** Horizontal visual alignment of lines within a text layer (Phase 8A). */
 enum class TextAlignmentMode { LEFT, CENTER, RIGHT }
@@ -27,7 +68,42 @@ data class PlannedTextStyle(
     val alignment: TextAlignmentMode = TextAlignmentMode.CENTER,
     val letterSpacing: Double = 0.0,
     val lineHeight: Double = 1.2,
+    val gradient: PlannedTextGradient? = null,
+    /** Innermost first; each ring wraps the previous one. */
+    val strokes: List<PlannedTextStroke> = emptyList(),
+    val shadows: List<PlannedTextShadow> = emptyList(),
+    val box: PlannedTextBox? = null,
 ) {
+    /**
+     * Outer edge of stroke ring [index] beyond the glyph outline, in font-size units
+     * (the sum of the widths of rings `0..index`).
+     */
+    fun strokeExtentEm(index: Int): Double {
+        var sum = 0.0
+        for (i in 0..min(index, strokes.size - 1)) sum += strokes[i].width
+        return sum
+    }
+
+    /** How far the outermost stroke reaches beyond the glyph outline, in font-size units. */
+    val totalStrokeEm: Double get() = strokeExtentEm(strokes.size - 1)
+
+    /**
+     * Symmetric margin around the laid-out text that the box, strokes and shadows need, in
+     * font-size units. Symmetric so the bitmap center stays on the text block's center.
+     */
+    fun effectMarginEm(): Double {
+        var margin = totalStrokeEm
+        for (shadow in shadows) {
+            val (dx, dy) = shadow.offsetEm()
+            // Skia BlurMaskFilter converts radius to sigma ≈ 0.577*r + 0.5, whose 3-sigma tail
+            // reaches ~1.73*r; 2*r leaves headroom so bright glows never clip to a hard edge.
+            val reach = totalStrokeEm + max(abs(dx), abs(dy)) + shadow.blur * BLUR_SPREAD_FACTOR
+            margin = max(margin, reach)
+        }
+        box?.let { margin = max(margin, totalStrokeEm + it.padding) }
+        return margin
+    }
+
     /** Font size in canvas pixels for a [canvasWidth]×[canvasHeight] frame. */
     fun fontSizePx(canvasWidth: Int, canvasHeight: Int): Float =
         (fontSize * min(max(1, canvasWidth), max(1, canvasHeight))).toFloat().coerceAtLeast(8f)
@@ -39,6 +115,14 @@ data class PlannedTextStyle(
         const val MAX_LETTER_SPACING = 0.5
         const val MIN_LINE_HEIGHT = 0.8
         const val MAX_LINE_HEIGHT = 2.5
+        const val MAX_STROKES = 4
+        const val MAX_SHADOWS = 4
+        const val MAX_STROKE_WIDTH = 0.3
+        const val MAX_SHADOW_DISTANCE = 0.5
+        const val MAX_SHADOW_BLUR = 0.5
+        const val MAX_BOX_PADDING = 1.0
+        const val MAX_BOX_RADIUS = 1.0
+        const val BLUR_SPREAD_FACTOR = 2.0
 
         fun of(spec: TextClipSpec): PlannedTextStyle = PlannedTextStyle(
             fontId = spec.fontId.ifEmpty { "manrope" },
@@ -57,7 +141,33 @@ data class PlannedTextStyle(
             },
             letterSpacing = finite(spec.letterSpacing, 0.0).coerceIn(MIN_LETTER_SPACING, MAX_LETTER_SPACING),
             lineHeight = finite(spec.lineHeight, 1.2).coerceIn(MIN_LINE_HEIGHT, MAX_LINE_HEIGHT),
+            gradient = gradientOf(spec),
+            strokes = spec.strokes.take(MAX_STROKES).mapNotNull { s ->
+                val w = finite(s.width, 0.0).coerceIn(0.0, MAX_STROKE_WIDTH)
+                if (w <= 0.0) null else PlannedTextStroke(s.colorArgb.toInt(), w)
+            },
+            shadows = spec.shadows.take(MAX_SHADOWS).map { s ->
+                PlannedTextShadow(
+                    colorArgb = s.colorArgb.toInt(),
+                    distance = finite(s.distance, 0.0).coerceIn(0.0, MAX_SHADOW_DISTANCE),
+                    angleDegrees = finite(s.angleDegrees, 0.0),
+                    blur = finite(s.blur, 0.0).coerceIn(0.0, MAX_SHADOW_BLUR),
+                )
+            },
+            box = spec.boxColorArgb?.let {
+                PlannedTextBox(
+                    colorArgb = it.toInt(),
+                    padding = finite(spec.boxPadding, 0.0).coerceIn(0.0, MAX_BOX_PADDING),
+                    cornerRadius = finite(spec.boxCornerRadius, 0.0).coerceIn(0.0, MAX_BOX_RADIUS),
+                )
+            },
         )
+
+        private fun gradientOf(spec: TextClipSpec): PlannedTextGradient? {
+            val start = spec.gradientStartArgb ?: return null
+            val end = spec.gradientEndArgb ?: return null
+            return PlannedTextGradient(start.toInt(), end.toInt(), finite(spec.gradientAngleDegrees, 0.0))
+        }
 
         /**
          * Whether [text] contains any Arabic script code point. When true, extra letter-spacing

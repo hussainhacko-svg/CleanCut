@@ -26,6 +26,7 @@ import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/project_canvas.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
+import 'package:cleancut/features/projects/domain/model/text_style_preset.dart';
 import 'package:cleancut/features/projects/domain/project_repository.dart';
 import 'package:cleancut/features/projects/domain/timeline/clip_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/text_lookup.dart';
@@ -52,6 +53,7 @@ import 'package:cleancut/features/projects/presentation/playback/playback_contro
 import 'package:cleancut/features/projects/presentation/playback/preview_widgets.dart';
 import 'package:cleancut/features/projects/presentation/project_providers.dart';
 import 'package:cleancut/features/projects/presentation/project_session.dart';
+import 'package:cleancut/features/projects/presentation/text_preset_providers.dart';
 import 'package:flutter/material.dart' hide TransformProperty;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -782,7 +784,7 @@ class _Editor extends ConsumerWidget {
                                       ),
                                     ),
                                     clipBehavior: ui.Clip.antiAlias,
-                                    child: SingleChildScrollView(child: panel),
+                                    child: panel,
                                   )
                                 : PropertiesPanel(
                                     project: project,
@@ -915,9 +917,7 @@ class _Editor extends ConsumerWidget {
                                             area.maxHeight - _minTimelineHeight,
                                           ),
                                         ),
-                                        child: SingleChildScrollView(
-                                          child: panel,
-                                        ),
+                                        child: panel,
                                       )
                                     else
                                       ToolDock(tools: tools, onTool: onTool),
@@ -2253,6 +2253,9 @@ class _TextStylePanelHostState extends ConsumerState<_TextStylePanelHost> {
       }),
     );
 
+    final savedPresets =
+        ref.watch(savedTextPresetsProvider).value ?? const <TextStylePreset>[];
+
     return TextStylePanel(
       style: clip.style,
       opacity: opacityState.value,
@@ -2297,6 +2300,19 @@ class _TextStylePanelHostState extends ConsumerState<_TextStylePanelHost> {
         )
         ..seal(),
       onClose: ref.read(openToolPanelProvider(widget.projectId).notifier).close,
+      savedPresets: savedPresets,
+      onSavePreset: (look) => unawaited(
+        ref
+            .read(savedTextPresetsProvider.notifier)
+            .save(look)
+            .catchError((Object _) {}),
+      ),
+      onDeletePreset: (id) => unawaited(
+        ref
+            .read(savedTextPresetsProvider.notifier)
+            .delete(id)
+            .catchError((Object _) {}),
+      ),
     );
   }
 }

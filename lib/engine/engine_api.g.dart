@@ -981,7 +981,118 @@ class OverlayTrackSpec {
   }
 }
 
-/// One text clip placed on a text track (Phase 8A).
+/// One outline ring of a text clip (Phase 8B). Sizes are fractions of the
+/// font size.
+class TextStrokeSpec {
+  TextStrokeSpec({required this.colorArgb, required this.width});
+
+  int colorArgb;
+
+  /// Ring thickness; strokes stack outward in list order.
+  double width;
+
+  List<Object?> _toList() {
+    return <Object?>[colorArgb, width];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static TextStrokeSpec decode(Object result) {
+    result as List<Object?>;
+    return TextStrokeSpec(
+      colorArgb: result[0]! as int,
+      width: result[1]! as double,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! TextStrokeSpec || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(colorArgb, other.colorArgb) &&
+        _deepEquals(width, other.width);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'TextStrokeSpec(colorArgb: $colorArgb, width: $width)';
+  }
+}
+
+/// One drop shadow of a text clip (Phase 8B). Sizes are fractions of the
+/// font size.
+class TextShadowSpec {
+  TextShadowSpec({
+    required this.colorArgb,
+    required this.distance,
+    required this.angleDegrees,
+    required this.blur,
+  });
+
+  int colorArgb;
+
+  double distance;
+
+  /// Offset direction (0 = right, 90 = down).
+  double angleDegrees;
+
+  double blur;
+
+  List<Object?> _toList() {
+    return <Object?>[colorArgb, distance, angleDegrees, blur];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static TextShadowSpec decode(Object result) {
+    result as List<Object?>;
+    return TextShadowSpec(
+      colorArgb: result[0]! as int,
+      distance: result[1]! as double,
+      angleDegrees: result[2]! as double,
+      blur: result[3]! as double,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! TextShadowSpec || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(colorArgb, other.colorArgb) &&
+        _deepEquals(distance, other.distance) &&
+        _deepEquals(angleDegrees, other.angleDegrees) &&
+        _deepEquals(blur, other.blur);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'TextShadowSpec(colorArgb: $colorArgb, distance: $distance, angleDegrees: $angleDegrees, blur: $blur)';
+  }
+}
+
+/// One text clip placed on a text track (Phase 8A, styles extended in 8B).
 class TextClipSpec {
   TextClipSpec({
     required this.startUs,
@@ -999,6 +1110,14 @@ class TextClipSpec {
     required this.alignment,
     required this.letterSpacing,
     required this.lineHeight,
+    this.gradientStartArgb,
+    this.gradientEndArgb,
+    required this.gradientAngleDegrees,
+    required this.strokes,
+    required this.shadows,
+    this.boxColorArgb,
+    required this.boxPadding,
+    required this.boxCornerRadius,
     required this.transform,
   });
 
@@ -1043,6 +1162,30 @@ class TextClipSpec {
   /// Line-height multiplier.
   double lineHeight;
 
+  /// Gradient fill start color; with [gradientEndArgb] replaces [colorArgb].
+  int? gradientStartArgb;
+
+  /// Gradient fill end color.
+  int? gradientEndArgb;
+
+  /// Gradient direction (0 = left to right, 90 = top to bottom).
+  double gradientAngleDegrees;
+
+  /// Outline rings, innermost first.
+  List<TextStrokeSpec> strokes;
+
+  /// Drop shadows, drawn in list order.
+  List<TextShadowSpec> shadows;
+
+  /// Background box color, or null for no box.
+  int? boxColorArgb;
+
+  /// Box padding as a fraction of the font size.
+  double boxPadding;
+
+  /// Box corner radius as a fraction of the font size.
+  double boxCornerRadius;
+
   /// Clip-relative transform samples; one sample means constant.
   List<TransformSampleSpec> transform;
 
@@ -1063,6 +1206,14 @@ class TextClipSpec {
       alignment,
       letterSpacing,
       lineHeight,
+      gradientStartArgb,
+      gradientEndArgb,
+      gradientAngleDegrees,
+      strokes,
+      shadows,
+      boxColorArgb,
+      boxPadding,
+      boxCornerRadius,
       transform,
     ];
   }
@@ -1089,7 +1240,15 @@ class TextClipSpec {
       alignment: result[12]! as SpecTextAlignment,
       letterSpacing: result[13]! as double,
       lineHeight: result[14]! as double,
-      transform: (result[15]! as List<Object?>).cast<TransformSampleSpec>(),
+      gradientStartArgb: result[15] as int?,
+      gradientEndArgb: result[16] as int?,
+      gradientAngleDegrees: result[17]! as double,
+      strokes: (result[18]! as List<Object?>).cast<TextStrokeSpec>(),
+      shadows: (result[19]! as List<Object?>).cast<TextShadowSpec>(),
+      boxColorArgb: result[20] as int?,
+      boxPadding: result[21]! as double,
+      boxCornerRadius: result[22]! as double,
+      transform: (result[23]! as List<Object?>).cast<TransformSampleSpec>(),
     );
   }
 
@@ -1117,6 +1276,14 @@ class TextClipSpec {
         _deepEquals(alignment, other.alignment) &&
         _deepEquals(letterSpacing, other.letterSpacing) &&
         _deepEquals(lineHeight, other.lineHeight) &&
+        _deepEquals(gradientStartArgb, other.gradientStartArgb) &&
+        _deepEquals(gradientEndArgb, other.gradientEndArgb) &&
+        _deepEquals(gradientAngleDegrees, other.gradientAngleDegrees) &&
+        _deepEquals(strokes, other.strokes) &&
+        _deepEquals(shadows, other.shadows) &&
+        _deepEquals(boxColorArgb, other.boxColorArgb) &&
+        _deepEquals(boxPadding, other.boxPadding) &&
+        _deepEquals(boxCornerRadius, other.boxCornerRadius) &&
         _deepEquals(transform, other.transform);
   }
 
@@ -1126,7 +1293,7 @@ class TextClipSpec {
 
   @override
   String toString() {
-    return 'TextClipSpec(startUs: $startUs, durationUs: $durationUs, text: $text, fontId: $fontId, fontAsset: $fontAsset, boldFontAsset: $boldFontAsset, isVariableFont: $isVariableFont, fontSize: $fontSize, colorArgb: $colorArgb, bold: $bold, italic: $italic, underline: $underline, alignment: $alignment, letterSpacing: $letterSpacing, lineHeight: $lineHeight, transform: $transform)';
+    return 'TextClipSpec(startUs: $startUs, durationUs: $durationUs, text: $text, fontId: $fontId, fontAsset: $fontAsset, boldFontAsset: $boldFontAsset, isVariableFont: $isVariableFont, fontSize: $fontSize, colorArgb: $colorArgb, bold: $bold, italic: $italic, underline: $underline, alignment: $alignment, letterSpacing: $letterSpacing, lineHeight: $lineHeight, gradientStartArgb: $gradientStartArgb, gradientEndArgb: $gradientEndArgb, gradientAngleDegrees: $gradientAngleDegrees, strokes: $strokes, shadows: $shadows, boxColorArgb: $boxColorArgb, boxPadding: $boxPadding, boxCornerRadius: $boxCornerRadius, transform: $transform)';
   }
 }
 
@@ -1447,20 +1614,26 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is OverlayTrackSpec) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is TextClipSpec) {
+    } else if (value is TextStrokeSpec) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is TextTrackSpec) {
+    } else if (value is TextShadowSpec) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is CompositionSpec) {
+    } else if (value is TextClipSpec) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PlayerStateEvent) {
+    } else if (value is TextTrackSpec) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is WaveformData) {
+    } else if (value is CompositionSpec) {
       buffer.putUint8(151);
+      writeValue(buffer, value.encode());
+    } else if (value is PlayerStateEvent) {
+      buffer.putUint8(152);
+      writeValue(buffer, value.encode());
+    } else if (value is WaveformData) {
+      buffer.putUint8(153);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1514,14 +1687,18 @@ class _PigeonCodec extends StandardMessageCodec {
       case 146:
         return OverlayTrackSpec.decode(readValue(buffer)!);
       case 147:
-        return TextClipSpec.decode(readValue(buffer)!);
+        return TextStrokeSpec.decode(readValue(buffer)!);
       case 148:
-        return TextTrackSpec.decode(readValue(buffer)!);
+        return TextShadowSpec.decode(readValue(buffer)!);
       case 149:
-        return CompositionSpec.decode(readValue(buffer)!);
+        return TextClipSpec.decode(readValue(buffer)!);
       case 150:
-        return PlayerStateEvent.decode(readValue(buffer)!);
+        return TextTrackSpec.decode(readValue(buffer)!);
       case 151:
+        return CompositionSpec.decode(readValue(buffer)!);
+      case 152:
+        return PlayerStateEvent.decode(readValue(buffer)!);
+      case 153:
         return WaveformData.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);

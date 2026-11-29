@@ -152,9 +152,10 @@ docs/PLAN.md, docs/DESIGN.md
   points over source progress (0–1), monotone cubic in log-speed space;
   model and engine both use the same **64 constant-speed steps**. Trim
   stretches a curve; split divides it (each half resampled from the original).
-- **Schema:** `Project.currentSchemaVersion` is **8** (v2 speed curves, v3
+- **Schema:** `Project.currentSchemaVersion` is **9** (v2 speed curves, v3
   crop/border/background/keyframes, v4 filter/adjustments, v5 blur/mask,
-  v6 main-track transitions, v7 clip animation, v8 text tracks). Any
+  v6 main-track transitions, v7 clip animation, v8 text tracks, v9 text
+  gradient/strokes/shadows/box). Any
   format change bumps it with a migration in `project_codec.dart` and a
   migration test.
 - Minimum clip length is 0.1 s.
@@ -296,6 +297,35 @@ docs/PLAN.md, docs/DESIGN.md
 | 7A — overlay layers (PiP photos & videos) | done | `main` (PR #19) |
 | 7B — clip animation (In / Out / Combo, Ken Burns) | done | `main` (PR #20) |
 | 8A — core text, basic style & Arabic fonts | done | `main` (PR #21) |
+| 8B — advanced text style & saved presets | ready for PR | `feat/phase-8b-text-style` |
+
+**Phase 8B handoff (Claude + Gemini review, 2026-11-29, on
+`feat/phase-8b-text-style`):** owner chose built-in + app-wide saved presets,
+multiple stacked strokes/shadows, static (non-keyframed) styles, 2-color
+linear gradient. `TextStyleSpec` gained `gradient`, `strokes`, `shadows`,
+`background` (`text_effects.dart`, sizes as fractions of the font size; max 4
+strokes / 4 shadows), schema v9 (no-op migration + test). Presets:
+`TextLook` / `TextStylePreset` / `builtInTextPresets`
+(`text_style_preset.dart`; a look keeps layout, built-ins keep the font),
+`TextPresetRepository` + `withSavedLook` (dedupe, cap 40), stored in
+`<docs>/text_presets.json` by `FileTextPresetRepository`,
+`savedTextPresetsProvider`. Pigeon `TextStrokeSpec` / `TextShadowSpec` +
+gradient/box fields; Kotlin `PlannedTextStyle` effects + symmetric
+`effectMarginEm` padding, rasterizer draws box → shadows (blurred stroked
+silhouette) → strokes outermost-first → fill/`LinearGradient`, still cached
+per style. UI in `text_effect_tabs.dart` + `text_look_preview.dart`. Applying
+a preset is one `SetTextStyleCommand`. Emulator (`-gpu host`) passed: stacked
+strokes, rounded box + shadow + gradient on Arabic (joins intact), preset
+saved, survives restart and applies in another project, playback OK, no
+logcat errors. Review fixes (Gemini): `TextLookPreview` paints gradient drop
+shadows outside `ShaderMask` with an opaque mask, `_PresetTile` uses
+`BoxFit.scaleDown`, gradient looks normalize hidden `colorArgb` for match and
+dedupe, `effectMarginEm` uses `2×` blur spread and wraps strokes in the
+background box, numeric dialogs reject non-finite input + `SetTextStyleCommand`
+validates `style`, `ToolPanel` pins its title/header while scrolling tall tab
+bodies, `SavedTextPresets` serializes overlapping mutations and rolls back on
+write error, and `_FilterChipButton` / unused helpers removed. All checks green
+at commit; owner merges.
 
 **Phase 8A handoff (Gemini, 2026-11-29, on `feat/phase-8a-core-text`):**
 owner chose a 3-part Phase 8 split (8A core text + basic style, 8B advanced
@@ -411,4 +441,8 @@ an old curve until a Normal speed is set.
   style + global saved presets), 8C (text motion); consolidated dock
   (`Back · Edit · Style · Animation · Split · Duplicate · Delete`);
   CapCut-style Latin & Arabic SIL OFL fonts with full Arabic/RTL typing.
+- **Text style (Phase 8B):** bundled built-in presets + user-saved presets in
+  one global (app-level) list; multiple stacked strokes and shadows per text
+  (CapCut-style); style values are static per clip (no keyframes); gradient
+  fill is 2-color linear with an angle.
 - Trim = drag the white handles; reorder = long-press + drag.
