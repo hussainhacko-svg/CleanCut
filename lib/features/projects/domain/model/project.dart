@@ -43,7 +43,8 @@ abstract class Project with _$Project {
   /// 8: projects may have `textTracks` (Phase 8A).
   /// 9: text styles may have `gradient`, `strokes`, `shadows` and
   ///    `background` (Phase 8B).
-  static const int currentSchemaVersion = 9;
+  /// 10: text clips may have an `animation` (In / Out / Loop, Phase 8C).
+  static const int currentSchemaVersion = 10;
 
   /// Length of the whole edit: the end of the latest track.
   int get durationUs {

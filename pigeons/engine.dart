@@ -337,6 +337,44 @@ class TextShadowSpec {
   final double blur;
 }
 
+/// What a text reveal (Phase 8C) uncovers one step at a time.
+enum SpecRevealUnit {
+  /// One grapheme cluster at a time in reading order; lines with Arabic
+  /// script use a smooth wipe in reading direction instead, so joined
+  /// letters never split.
+  grapheme,
+
+  /// One word at a time in reading order (whole intact words, including Arabic).
+  word,
+
+  /// A smooth wipe across the whole text block in its reading direction.
+  wipe,
+}
+
+/// A text reveal window at clip-relative timeline time [timeUs] (Phase 8C).
+///
+/// Each unit has an order in `[0, 1)` (reading order); a unit is visible
+/// while `lo <= order < hi`, with a linear [softness]-wide fade at both
+/// edges (0 = hard step). The engine interpolates [lo] / [hi] linearly
+/// between samples of the same [unit] and holds the earlier sample when
+/// the unit changes; before the first and after the last sample it holds
+/// the nearest one. No samples = fully visible.
+class TextRevealSampleSpec {
+  TextRevealSampleSpec({
+    required this.timeUs,
+    required this.unit,
+    required this.lo,
+    required this.hi,
+    required this.softness,
+  });
+
+  final int timeUs;
+  final SpecRevealUnit unit;
+  final double lo;
+  final double hi;
+  final double softness;
+}
+
 /// One text clip placed on a text track (Phase 8A, styles extended in 8B).
 class TextClipSpec {
   TextClipSpec({
@@ -364,6 +402,7 @@ class TextClipSpec {
     required this.boxPadding,
     required this.boxCornerRadius,
     required this.transform,
+    this.reveal = const [],
   });
 
   /// Timeline start in microseconds.
@@ -430,6 +469,9 @@ class TextClipSpec {
 
   /// Clip-relative transform samples; one sample means constant.
   final List<TransformSampleSpec> transform;
+
+  /// Clip-relative reveal samples (Phase 8C); empty = fully visible.
+  final List<TextRevealSampleSpec> reveal;
 }
 
 /// One text track of non-overlapping text clips (Phase 8A).

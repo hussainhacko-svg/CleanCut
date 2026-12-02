@@ -13,6 +13,7 @@ import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/speed_curve.dart';
+import 'package:cleancut/features/projects/domain/model/text_animation.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/model/time.dart';
@@ -194,9 +195,15 @@ TextClipSpec textClipSpecOf(
         clip.transform,
         clip.durationUs,
         fps,
+        extraRanges: clip.animation.motionRanges(clip.durationUs),
       ))
-        _sample(t, clip.transform.at(t), 0),
+        _sample(
+          t,
+          clip.animation.applyTo(clip.transform.at(t), t, clip.durationUs),
+          0,
+        ),
     ],
+    reveal: textRevealSamples(clip.animation, clip.durationUs, fps),
   );
 }
 
@@ -280,13 +287,15 @@ ClipStyleSpec clipStyleSpecOf(Clip clip, {required int fps}) {
 /// [durationUs], plus per-frame samples at [fps] (clamped to `1..240`) across
 /// any interval whose easing is non-linear. Constant and linear segments need
 /// no extra samples because the engine interpolates linearly between samples.
-/// An [animation] adds per-frame samples across its active ranges.
+/// An [animation] (or any [extraRanges], e.g. a text animation's) adds
+/// per-frame samples across its active ranges.
 List<int> transformSampleTimes(
   ClipTransform transform,
   int durationUs,
   int fps, {
   Animatable<double>? blur,
   ClipAnimation animation = ClipAnimation.none,
+  List<(int, int)> extraRanges = const [],
 }) {
   final times = _sampleTimes(
     [
@@ -299,7 +308,7 @@ List<int> transformSampleTimes(
     durationUs,
     fps,
   );
-  final ranges = animation.activeRanges(durationUs);
+  final ranges = [...animation.activeRanges(durationUs), ...extraRanges];
   if (ranges.isEmpty) return times;
   final step = _frameStepUs(fps);
   final all = <int>{...times, 0, durationUs};
@@ -310,6 +319,77 @@ List<int> transformSampleTimes(
     all.add(end);
   }
   return all.toList()..sort();
+}
+
+/// The engine's reveal windows for a text [animation] in a clip of
+/// [durationUs]: one per frame at [fps] across each reveal range plus its
+/// end. Empty when nothing is revealed (the engine then shows the whole
+/// text); outside the ranges the engine holds the nearest (fully visible)
+/// window.
+List<TextRevealSampleSpec> textRevealSamples(
+  TextAnimation animation,
+  int durationUs,
+  int fps,
+) {
+  final ranges = animation.revealRanges(durationUs);
+  if (ranges.isEmpty) return const [];
+  final step = _frameStepUs(fps);
+  final times = <int>{};
+  for (final (start, end) in ranges) {
+    for (var t = start; t < end; t += step) {
+      times.add(t);
+    }
+    times.add(end);
+  }
+  // When different reveal motions meet at `d.intro == outStart`, the shared
+  // boundary sample takes In's (unit, softness). Add a sample 1 µs into Out
+  // so the engine interpolates Out from its start instead of holding In's
+  // open window across the first frame (or the whole Out on short clips).
+  if (ranges.length == 2 && ranges[0].$2 == ranges[1].$1) {
+    final intro = animation.intro!.motion;
+    final outro = animation.outro!.motion;
+    if (intro.revealUnit != outro.revealUnit ||
+        intro.revealSoftness != outro.revealSoftness) {
+      final outStartPlusOne = ranges[1].$1 + 1;
+      if (outStartPlusOne < ranges[1].$2) times.add(outStartPlusOne);
+    }
+  }
+  return [
+    for (final t in times.toList()..sort())
+      if (_revealWindow(animation, t, durationUs) case final r?)
+        TextRevealSampleSpec(
+          timeUs: t,
+          unit: switch (r.unit) {
+            TextRevealUnit.grapheme => SpecRevealUnit.grapheme,
+            TextRevealUnit.word => SpecRevealUnit.word,
+            TextRevealUnit.wipe => SpecRevealUnit.wipe,
+          },
+          lo: r.lo,
+          hi: r.hi,
+          softness: r.softness,
+        ),
+  ];
+}
+
+/// The reveal at [t]. Where [TextAnimation.revealAt] reports the text fully
+/// visible — the end of the In range and the start of the Out range — the
+/// sample takes that range's own motion, fully open, so the engine never
+/// holds a partial window outside the ranges. Where In and Out meet, either
+/// reveal works: both windows are fully open there.
+TextReveal? _revealWindow(TextAnimation animation, int t, int durationUs) {
+  if (animation.revealAt(t, durationUs) case final r?) return r;
+  final d = animation.playedDurations(durationUs);
+  final intro = animation.intro?.motion;
+  final outro = animation.outro?.motion;
+  final motion = switch (t) {
+    _ when t == d.intro && (intro?.isReveal ?? false) => intro,
+    _ when t == durationUs - d.outro && (outro?.isReveal ?? false) => outro,
+    _ => null,
+  };
+  final unit = motion?.revealUnit;
+  if (motion == null || unit == null) return null;
+  final s = motion.revealSoftness;
+  return (unit: unit, lo: 0, hi: 1 + s, softness: s);
 }
 
 /// One frame at [fps] (clamped to `1..240`, 30 when unset), in µs.

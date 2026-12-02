@@ -1,4 +1,5 @@
 import 'package:cleancut/features/projects/domain/model/clip_transform.dart';
+import 'package:cleancut/features/projects/domain/model/text_animation.dart';
 import 'package:cleancut/features/projects/domain/model/text_effects.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/model/time.dart';
@@ -168,6 +169,9 @@ abstract class TextClip with _$TextClip {
     required int durationUs,
     @Default(TextStyleSpec()) TextStyleSpec style,
     @Default(ClipTransform()) ClipTransform transform,
+
+    /// In / Out / Loop animation (Phase 8C).
+    @Default(TextAnimation.none) TextAnimation animation,
   }) = _TextClip;
 
   const new _();
@@ -190,7 +194,8 @@ abstract class TextClip with _$TextClip {
     }
     problems
       ..addAll(style.validate())
-      ..addAll(transform.validate().map((p) => 'transform: $p'));
+      ..addAll(transform.validate().map((p) => 'transform: $p'))
+      ..addAll(animation.validate().map((p) => 'animation: $p'));
     return problems;
   }
 }

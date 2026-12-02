@@ -182,7 +182,7 @@ class _AnimationPanelState extends State<AnimationPanel> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
               children: [
-                _AnimationTile(
+                AnimationPresetTile(
                   preset: null,
                   label: l10n.animationNone,
                   selected: active == null,
@@ -190,7 +190,7 @@ class _AnimationPanelState extends State<AnimationPanel> {
                 ),
                 for (final p in presets) ...[
                   const SizedBox(width: 6),
-                  _AnimationTile(
+                  AnimationPresetTile(
                     preset: p,
                     label: _label(l10n, p),
                     selected: active == p,
@@ -288,19 +288,36 @@ class _AnimationPanelState extends State<AnimationPanel> {
       };
 }
 
-class _AnimationTile extends StatelessWidget {
+/// One preset tile of an animation strip: a duotone glyph over a label,
+/// outlined and accent-filled when [selected]. Shared by the clip and text
+/// Animation panels.
+class AnimationPresetTile extends StatelessWidget {
+  /// Creates a tile; [painter] draws the glyph (defaults to the clip motion
+  /// glyph of [preset]).
   const new({
     required this.preset,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.painter,
+    super.key,
   });
 
   /// A [ClipMotion], a [ComboMotion], or null for None.
   final Object? preset;
+
+  /// Name under the glyph.
   final String label;
+
+  /// Whether this is the active preset.
   final bool selected;
+
+  /// Picks the preset.
   final VoidCallback onTap;
+
+  /// Builds the glyph painter for a foreground color and optional accent
+  /// gradient; null uses [MotionGlyphPainter].
+  final CustomPainter Function(Color color, Gradient? gradient)? painter;
 
   @override
   Widget build(BuildContext context) {
@@ -338,11 +355,13 @@ class _AnimationTile extends StatelessWidget {
             children: [
               CustomPaint(
                 size: const Size.square(22),
-                painter: _MotionGlyphPainter(
-                  preset: preset,
-                  color: color,
-                  gradient: gradient,
-                ),
+                painter:
+                    painter?.call(color, gradient) ??
+                    MotionGlyphPainter(
+                      preset: preset,
+                      color: color,
+                      gradient: gradient,
+                    ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -366,11 +385,18 @@ class _AnimationTile extends StatelessWidget {
 
 /// Small duotone glyph of a motion preset: a frame plus an arrow, nested
 /// frames for zooms, a tilted frame for drift.
-class _MotionGlyphPainter extends CustomPainter {
+class MotionGlyphPainter extends CustomPainter {
+  /// Creates the painter for [preset] (a [ClipMotion], a [ComboMotion], or
+  /// null for None).
   new({required this.preset, required this.color, this.gradient});
 
+  /// The preset drawn.
   final Object? preset;
+
+  /// Stroke color.
   final Color color;
+
+  /// Accent gradient for a selected tile.
   final Gradient? gradient;
 
   @override
@@ -510,6 +536,6 @@ class _MotionGlyphPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MotionGlyphPainter old) =>
+  bool shouldRepaint(MotionGlyphPainter old) =>
       old.preset != preset || old.color != color || old.gradient != gradient;
 }

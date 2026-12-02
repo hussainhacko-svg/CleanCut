@@ -730,6 +730,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get animationRotateDrift => 'Drift';
 
   @override
+  String get animationTabLoop => 'Loop';
+
+  @override
+  String get animationBounce => 'Bounce';
+
+  @override
+  String get animationPop => 'Pop';
+
+  @override
+  String get animationTypewriter => 'Typewriter';
+
+  @override
+  String get animationLetterFade => 'Letter fade';
+
+  @override
+  String get animationWordByWord => 'Word by word';
+
+  @override
+  String get animationWipe => 'Wipe';
+
+  @override
+  String get animationPulse => 'Pulse';
+
+  @override
+  String get animationSwing => 'Swing';
+
+  @override
+  String get animationFloat => 'Float';
+
+  @override
+  String get animationShake => 'Shake';
+
+  @override
+  String get animationFlicker => 'Flicker';
+
+  @override
+  String get animationHeartbeat => 'Heartbeat';
+
+  @override
+  String get animationLoopCycle => 'Cycle';
+
+  @override
   String get animationDuration => 'Duration';
 
   @override

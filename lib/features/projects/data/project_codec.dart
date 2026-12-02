@@ -102,6 +102,9 @@ const Map<int, JsonMigration> projectMigrations = {
   // 8 -> 9: text styles gained optional `gradient` / `background` and empty
   // `strokes` / `shadows` lists by default, so v8 files need no change.
   8: _addTextEffects,
+  // 9 -> 10: text clips gained `animation` (default none), so v9 files need
+  // no change.
+  9: _addTextAnimation,
 };
 
 Map<String, dynamic> _addSpeedCurves(Map<String, dynamic> json) => json;
@@ -117,6 +120,8 @@ Map<String, dynamic> _addClipAnimation(Map<String, dynamic> json) => json;
 Map<String, dynamic> _addTextTracks(Map<String, dynamic> json) => json;
 
 Map<String, dynamic> _addTextEffects(Map<String, dynamic> json) => json;
+
+Map<String, dynamic> _addTextAnimation(Map<String, dynamic> json) => json;
 
 Map<String, dynamic> _canvasBackground(Map<String, dynamic> json) {
   final canvas = json['canvas'];
