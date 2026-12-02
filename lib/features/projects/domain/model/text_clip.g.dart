@@ -75,6 +75,9 @@ _TextClip _$TextClipFromJson(Map<String, dynamic> json) => _TextClip(
   transform: json['transform'] == null
       ? const ClipTransform()
       : ClipTransform.fromJson(json['transform'] as Map<String, dynamic>),
+  animation: json['animation'] == null
+      ? TextAnimation.none
+      : TextAnimation.fromJson(json['animation'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$TextClipToJson(_TextClip instance) => <String, dynamic>{
@@ -83,4 +86,5 @@ Map<String, dynamic> _$TextClipToJson(_TextClip instance) => <String, dynamic>{
   'durationUs': instance.durationUs,
   'style': instance.style.toJson(),
   'transform': instance.transform.toJson(),
+  'animation': instance.animation.toJson(),
 };

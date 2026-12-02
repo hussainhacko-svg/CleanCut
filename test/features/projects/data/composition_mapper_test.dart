@@ -11,6 +11,7 @@ import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/project_canvas.dart';
 import 'package:cleancut/features/projects/domain/model/speed_curve.dart';
+import 'package:cleancut/features/projects/domain/model/text_animation.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/text_effects.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
@@ -487,6 +488,156 @@ void main() {
       expect(mapped.boxColorArgb, 0xCC123456);
       expect(mapped.boxPadding, 0.4);
       expect(mapped.boxCornerRadius, 0.5);
+    });
+
+    test('maps text block motion into transform samples (Phase 8C)', () {
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 2000000,
+        animation: TextAnimation(
+          intro: TextTimedMotion(motion: TextMotion.fade),
+        ),
+      );
+      final mapped = textClipSpecOf(clip, startUs: 0, fps: 30);
+      expect(mapped.transform.first.opacity, 0);
+      expect(mapped.transform.length, greaterThan(10));
+      final rest = mapped.transform.firstWhere((t) => t.timeUs == 500000);
+      expect(rest.opacity, 1);
+      expect(mapped.reveal, isEmpty);
+    });
+
+    test('maps text reveals to per-frame windows in their ranges only', () {
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 3000000,
+        animation: TextAnimation(
+          intro: TextTimedMotion(
+            motion: TextMotion.typewriter,
+            durationUs: 1000000,
+          ),
+          outro: TextTimedMotion(motion: TextMotion.wordByWord),
+        ),
+      );
+      final mapped = textClipSpecOf(clip, startUs: 0, fps: 30);
+      // No per-frame transform samples for reveals.
+      expect(mapped.transform, hasLength(1));
+      final r = mapped.reveal;
+      expect(
+        r.every((x) => x.timeUs <= 1000000 || x.timeUs >= 2500000),
+        isTrue,
+      );
+      expect(r.first.timeUs, 0);
+      expect(r.first.unit, SpecRevealUnit.grapheme);
+      expect(r.first.hi, 0);
+      // Range ends are fully open, so the engine never holds a partial
+      // reveal between the In and the Out.
+      final inEnd = r.firstWhere((x) => x.timeUs == 1000000);
+      expect(inEnd.hi, 1);
+      final outStart = r.firstWhere((x) => x.timeUs == 2500000);
+      expect(outStart.unit, SpecRevealUnit.word);
+      expect(outStart.hi, 1);
+      expect(r.last.timeUs, 3000000);
+      expect(r.last.hi, 0);
+      final mid = r.firstWhere((x) => (x.timeUs - 500000).abs() < 34000);
+      expect(mid.hi, closeTo(0.5, 0.04));
+    });
+
+    test('maps a text loop to whole-clip transform samples', () {
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 2000000,
+        animation: TextAnimation(loop: TextLoopMotion(motion: TextLoop.pulse)),
+      );
+      final mapped = textClipSpecOf(clip, startUs: 0, fps: 30);
+      expect(mapped.transform.length, greaterThan(55));
+      expect(mapped.reveal, isEmpty);
+      final peak = mapped.transform
+          .map((t) => t.scale)
+          .reduce((a, b) => a > b ? a : b);
+      expect(peak, closeTo(1.08, 0.005));
+    });
+
+    test('a reveal In ending past mid-clip still ends fully open', () {
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 600000,
+        animation: TextAnimation(
+          intro: TextTimedMotion(
+            motion: TextMotion.typewriter,
+            durationUs: 400000,
+          ),
+        ),
+      );
+      final r = textClipSpecOf(clip, startUs: 0, fps: 30).reveal;
+      expect(r.last.timeUs, 400000);
+      expect(r.last.hi, greaterThanOrEqualTo(1));
+    });
+
+    test('a reveal Out starting before mid-clip starts fully open', () {
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 600000,
+        animation: TextAnimation(
+          outro: TextTimedMotion(
+            motion: TextMotion.typewriter,
+            durationUs: 400000,
+          ),
+        ),
+      );
+      final r = textClipSpecOf(clip, startUs: 0, fps: 30).reveal;
+      expect(r.first.timeUs, 200000);
+      expect(r.first.hi, greaterThanOrEqualTo(1));
+    });
+
+    test('where a reveal In meets a block Out the reveal ends open', () {
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 600000,
+        animation: TextAnimation(
+          intro: TextTimedMotion(
+            motion: TextMotion.wordByWord,
+            durationUs: 400000,
+          ),
+          outro: TextTimedMotion(motion: TextMotion.fade, durationUs: 200000),
+        ),
+      );
+      final r = textClipSpecOf(clip, startUs: 0, fps: 30).reveal;
+      expect(r.last.timeUs, 400000);
+      expect(r.last.hi, greaterThanOrEqualTo(1));
+    });
+
+    test('meeting In and Out with different reveal units emit an Out start '
+        'sample even when Out is shorter than one frame', () {
+      // 0.1 s clip with 4:1 In/Out -> playedDurations = (80 ms, 20 ms), where
+      // Out (20 ms) is shorter than one 30 fps frame (33.3 ms).
+      const clip = TextClip(
+        id: 't0',
+        text: 'Hi',
+        durationUs: 100000,
+        animation: TextAnimation(
+          intro: TextTimedMotion(
+            motion: TextMotion.typewriter,
+            durationUs: 400000,
+          ),
+          outro: TextTimedMotion(motion: TextMotion.wipe, durationUs: 100000),
+        ),
+      );
+      final r = textClipSpecOf(clip, startUs: 0, fps: 30).reveal;
+      final inEnd = r.firstWhere((x) => x.timeUs == 80000);
+      expect(inEnd.unit, SpecRevealUnit.grapheme);
+      expect(inEnd.hi, 1);
+      final outStart = r.firstWhere((x) => x.timeUs == 80001);
+      expect(outStart.unit, SpecRevealUnit.wipe);
+      expect(outStart.hi, closeTo(1 + TextMotion.wipe.revealSoftness, 1e-3));
+      expect(r.last.timeUs, 100000);
+      expect(r.last.unit, SpecRevealUnit.wipe);
+      expect(r.last.hi, 0);
     });
   });
 }

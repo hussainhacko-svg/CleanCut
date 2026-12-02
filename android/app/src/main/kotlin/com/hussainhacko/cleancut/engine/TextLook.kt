@@ -200,6 +200,8 @@ data class PlannedTextClip(
     val style: PlannedTextStyle = PlannedTextStyle(),
     /** Sorted by clip-relative time, never empty; one sample = constant. */
     val samples: List<TransformSample> = listOf(TransformSample.IDENTITY),
+    /** Reveal windows (Phase 8C), sorted by clip-relative time; empty = fully visible. */
+    val reveal: List<RevealSample> = emptyList(),
 ) {
     /** Timeline end (exclusive) in microseconds. */
     val endUs: Long get() = startUs + durationUs
@@ -231,6 +233,9 @@ data class PlannedTextClip(
         return a.lerp(b, t, clipTimeUs)
     }
 
+    /** Reveal window at clip-relative [clipTimeUs], or null when fully visible. */
+    fun revealAt(clipTimeUs: Long): RevealSample? = revealWindowAt(reveal, clipTimeUs)
+
     companion object {
         fun of(spec: TextClipSpec): PlannedTextClip? {
             if (spec.durationUs <= 0L) return null
@@ -255,6 +260,7 @@ data class PlannedTextClip(
                 text = spec.text,
                 style = PlannedTextStyle.of(spec),
                 samples = samples,
+                reveal = RevealSample.listOf(spec.reveal),
             )
         }
 

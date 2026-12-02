@@ -1420,6 +1420,90 @@ abstract class AppLocalizations {
   /// **'Drift'**
   String get animationRotateDrift;
 
+  /// Text Animation panel tab: whole-clip looping motions.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop'**
+  String get animationTabLoop;
+
+  /// No description provided for @animationBounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Bounce'**
+  String get animationBounce;
+
+  /// No description provided for @animationPop.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop'**
+  String get animationPop;
+
+  /// Text animation that reveals one character at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'Typewriter'**
+  String get animationTypewriter;
+
+  /// No description provided for @animationLetterFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Letter fade'**
+  String get animationLetterFade;
+
+  /// No description provided for @animationWordByWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Word by word'**
+  String get animationWordByWord;
+
+  /// No description provided for @animationWipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe'**
+  String get animationWipe;
+
+  /// No description provided for @animationPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get animationPulse;
+
+  /// No description provided for @animationSwing.
+  ///
+  /// In en, this message translates to:
+  /// **'Swing'**
+  String get animationSwing;
+
+  /// No description provided for @animationFloat.
+  ///
+  /// In en, this message translates to:
+  /// **'Float'**
+  String get animationFloat;
+
+  /// No description provided for @animationShake.
+  ///
+  /// In en, this message translates to:
+  /// **'Shake'**
+  String get animationShake;
+
+  /// No description provided for @animationFlicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Flicker'**
+  String get animationFlicker;
+
+  /// No description provided for @animationHeartbeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Heartbeat'**
+  String get animationHeartbeat;
+
+  /// Slider label: how long one loop of a text loop animation lasts.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle'**
+  String get animationLoopCycle;
+
   /// No description provided for @animationDuration.
   ///
   /// In en, this message translates to:

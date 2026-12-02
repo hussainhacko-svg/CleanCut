@@ -6,9 +6,11 @@ import 'dart:math' as math;
 
 import 'package:cleancut/features/projects/domain/commands/style_commands.dart';
 import 'package:cleancut/features/projects/domain/history/edit_command.dart';
+import 'package:cleancut/features/projects/domain/model/clip_animation.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transform.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/retiming.dart';
+import 'package:cleancut/features/projects/domain/model/text_animation.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/time.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
@@ -378,11 +380,13 @@ final class SplitTextCommand extends EditCommand {
     final leftClip = loc.clip.copyWith(
       durationUs: leftUs,
       transform: leftTransform,
+      animation: loc.clip.animation.forLeftPart,
     );
     final rightClip = loc.clip.copyWith(
       id: newId(),
       durationUs: rightUs,
       transform: rightTransform,
+      animation: loc.clip.animation.forRightPart,
     );
     final items = [...loc.track.items]
       ..[loc.itemIndex] = PlacedTextClip(startUs: loc.startUs, clip: leftClip)
@@ -531,4 +535,54 @@ String _freshTextTrackId(
     n++;
   }
   return '${fallbackSeed}_text_lane_$n';
+}
+
+/// Sets the In / Out / Loop animation of text clip [clipId] (Phase 8C).
+///
+/// In / Out lengths are clamped into `[0.1 s, clip length]`, a loop period
+/// into its allowed range, and a Loop drops any In / Out.
+final class SetTextAnimationCommand extends EditCommand {
+  /// Creates the command. Duration drags pass `coalesce: true` and seal on
+  /// release; preset taps and typed values keep the default `false`.
+  const new(this.clipId, this.animation, {this.coalesce = false});
+
+  /// Target text clip.
+  final String clipId;
+
+  /// The new animation; [TextAnimation.none] removes it.
+  final TextAnimation animation;
+
+  /// Whether consecutive animation edits of this clip merge into one step.
+  final bool coalesce;
+
+  @override
+  Object? get coalesceKey =>
+      coalesce ? (SetTextAnimationCommand, clipId) : null;
+
+  @override
+  Project apply(Project project) {
+    if (locateTextClip(project, clipId) == null) {
+      throw InvalidEditException('No text clip $clipId');
+    }
+    return replaceTextClip(project, clipId, (c) {
+      TextTimedMotion? clamp(TextTimedMotion? m) => m?.copyWith(
+        durationUs: m.durationUs.clamp(
+          AnimationLimits.minDurationUs,
+          math.max(AnimationLimits.minDurationUs, c.durationUs),
+        ),
+      );
+      final a = animation;
+      return c.copyWith(
+        animation: a.loop != null
+            ? TextAnimation(
+                loop: a.loop!.copyWith(
+                  periodUs: TextAnimationLimits.clampLoopPeriod(
+                    a.loop!.periodUs,
+                  ),
+                ),
+              )
+            : TextAnimation(intro: clamp(a.intro), outro: clamp(a.outro)),
+      );
+    });
+  }
 }

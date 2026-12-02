@@ -1476,12 +1476,23 @@ class _TimelineContent extends ConsumerWidget {
                 textGestures.onMoveStart(track.id, itemIndex),
             onLongPressMove: textGestures.onMoveUpdate,
             onLongPressEnd: textGestures.onMoveEnd,
-            overlay: keyframeTimes.isEmpty
+            overlay: keyframeTimes.isEmpty && clip.animation.isNone
                 ? null
-                : ClipKeyframeMarkers(
-                    timesUs: keyframeTimes,
-                    clipDurationUs: shownDurationUs,
-                    scale: scale,
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (!clip.animation.isNone)
+                        ClipAnimationBands(
+                          ranges: clip.animation.activeRanges(shownDurationUs),
+                          scale: scale,
+                        ),
+                      if (keyframeTimes.isNotEmpty)
+                        ClipKeyframeMarkers(
+                          timesUs: keyframeTimes,
+                          clipDurationUs: shownDurationUs,
+                          scale: scale,
+                        ),
+                    ],
                   ),
           ),
         );
@@ -1611,7 +1622,12 @@ class _TimelineContent extends ConsumerWidget {
                     fit: StackFit.expand,
                     children: [
                       if (!shownClip.animation.isNone)
-                        ClipAnimationBands(clip: shownClip, scale: scale),
+                        ClipAnimationBands(
+                          ranges: shownClip.animation.activeRanges(
+                            shownClip.durationUs,
+                          ),
+                          scale: scale,
+                        ),
                       if (keyframeTimes.isNotEmpty)
                         ClipKeyframeMarkers(
                           timesUs: keyframeTimes,
@@ -2175,7 +2191,7 @@ class MainClipView extends StatelessWidget {
         if (!clip.animation.isNone)
           Positioned.fill(
             child: ClipAnimationBands(
-              clip: clip,
+              ranges: clip.animation.activeRanges(clip.durationUs),
               scale: scale,
               leadInUs: visualLeadInUs,
             ),
@@ -2293,19 +2309,20 @@ class ClipKeyframeMarkers extends StatelessWidget {
   }
 }
 
-/// Thin accent bars along the bottom of a clip pill showing where its In and
-/// Out animations play, or one bar across the whole pill for a Combo.
+/// Thin accent bars along the bottom of a clip or text pill showing where
+/// its In and Out animations play, or one bar across the whole pill for a
+/// Combo or Loop.
 class ClipAnimationBands extends StatelessWidget {
-  /// Creates the bands.
+  /// Creates the bands for clip-relative animation [ranges].
   const new({
-    required this.clip,
+    required this.ranges,
     required this.scale,
     this.leadInUs = 0,
     super.key,
   });
 
-  /// The animated clip.
-  final Clip clip;
+  /// Clip-relative `[start, end]` µs ranges in which the animation plays.
+  final List<(int, int)> ranges;
 
   /// Current timeline zoom scale.
   final TimelineScale scale;
@@ -2317,7 +2334,7 @@ class ClipAnimationBands extends StatelessWidget {
   Widget build(BuildContext context) => IgnorePointer(
     child: CustomPaint(
       painter: _ClipAnimationBandsPainter(
-        ranges: clip.animation.activeRanges(clip.durationUs),
+        ranges: ranges,
         scale: scale,
         leadInUs: leadInUs,
         gradient: AccentGradient.of(context),

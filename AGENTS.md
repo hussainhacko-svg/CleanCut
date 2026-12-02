@@ -152,10 +152,10 @@ docs/PLAN.md, docs/DESIGN.md
   points over source progress (0–1), monotone cubic in log-speed space;
   model and engine both use the same **64 constant-speed steps**. Trim
   stretches a curve; split divides it (each half resampled from the original).
-- **Schema:** `Project.currentSchemaVersion` is **9** (v2 speed curves, v3
+- **Schema:** `Project.currentSchemaVersion` is **10** (v2 speed curves, v3
   crop/border/background/keyframes, v4 filter/adjustments, v5 blur/mask,
   v6 main-track transitions, v7 clip animation, v8 text tracks, v9 text
-  gradient/strokes/shadows/box). Any
+  gradient/strokes/shadows/box, v10 text animation). Any
   format change bumps it with a migration in `project_codec.dart` and a
   migration test.
 - Minimum clip length is 0.1 s.
@@ -297,7 +297,46 @@ docs/PLAN.md, docs/DESIGN.md
 | 7A — overlay layers (PiP photos & videos) | done | `main` (PR #19) |
 | 7B — clip animation (In / Out / Combo, Ken Burns) | done | `main` (PR #20) |
 | 8A — core text, basic style & Arabic fonts | done | `main` (PR #21) |
-| 8B — advanced text style & saved presets | ready for PR | `feat/phase-8b-text-style` |
+| 8B — advanced text style & saved presets | done | `main` (PR #23) |
+| 8C — text motion (In / Out / Loop, reveals) | ready for review | `feat/phase-8c-text-motion` |
+
+**Phase 8C handoff (Claude, 2026-12-03, on `feat/phase-8c-text-motion`,
+uncommitted):** owner chose CapCut-style presets, character reveals in 8C,
+and a smooth right-to-left wipe for Arabic. `TextAnimation` on
+`TextClip.animation` (`text_animation.dart`: In/Out `TextTimedMotion`
+or a `TextLoopMotion`, exclusive like Combo; schema v10, no-op migration).
+Block motions reuse `clipMotionDelta` + Bounce/Pop and go through the
+transform samples; Loops (Pulse, Swing, Float, Shake, Flicker, Heartbeat)
+sample the whole clip. Reveals (Typewriter, Letter fade, Word by word,
+Wipe) map to Pigeon `TextRevealSampleSpec` windows `[lo, hi)` + softness
+per frame; Kotlin `TextReveal.kt` (pure, JVM-tested) builds a 16-bit RGBA
+order map (graphemes R/G, words B/A) from `Layout.getSelectionPath`,
+Arabic lines as one smooth wipe within their order slice; uploaded raw
+with `GL_NEAREST`, built lazily per texture; the block wipe uses quad x.
+Split keeps In left / Out right / Loop both (the loop restarts at the
+split). `SetTextAnimationCommand`, `TextAnimationPanel`,
+`ToolPanelKind.textAnimation` (follows text→text, closes otherwise),
+accent bars on text pills. Emulator (`-gpu host`) passed: Latin typewriter
+steps, Arabic smooth RTL wipe with joins intact + stroke/shadow/box, a
+two-line mixed text staying in step, word-by-word, Wipe Out, Pulse loop,
+persisted and reloaded, and a short clip whose Typewriter Out starts
+before mid-clip shows the full text until the Out (range-edge samples
+belong to their own range; the engine skips the map when a window is fully
+open and the draw when it is closed). Typed durations accept the rounded
+max the dialog shows (the 7B clip panel still rejects it — pre-existing).
+Owner kept the line-by-line box reveal and the 7B-style seek to the clip
+start for Style/Edit (text may be hidden there by an In). Review fixes
+(Gemini): `TextAnimationPanel` uses played durations so trimmed clips and
+full-length reveals never deadlock In/Out sliders; `textRevealSamples` emits
+an `outStart + 1` sample when different In/Out reveals meet; `buildOrderMap`
+sweeps each unique line once and copies identical rows; `orderLinesOf`
+centers discrete unit orders at `(i + 0.5) / n`; `TextRenderEffect` resolves
+per-line RTL for wrapped Arabic lines, scales odd-sized order maps to exact
+UVs, and keeps GLSL `decodeOrder` fp16-safe; `TextLoop.shake` uses 3/2
+cycles to avoid 24 fps aliasing. Claude reviewed these (all checks green);
+owner rejected Gemini's whole-word Arabic Word by word, so Arabic lines are a
+smooth RTL wipe for every reveal again. The GL side of the review fixes is
+not yet emulator-verified (`-gpu host`). Commit as `feat(text)!:` with the v9→v10 migration in the body.
 
 **Phase 8B handoff (Claude + Gemini review, 2026-11-29, on
 `feat/phase-8b-text-style`):** owner chose built-in + app-wide saved presets,
@@ -441,6 +480,11 @@ an old curve until a Normal speed is set.
   style + global saved presets), 8C (text motion); consolidated dock
   (`Back · Edit · Style · Animation · Split · Duplicate · Delete`);
   CapCut-style Latin & Arabic SIL OFL fonts with full Arabic/RTL typing.
+- **Text motion (Phase 8C):** CapCut-style In / Out / Loop presets;
+  character reveals included in 8C; Arabic reveals (Word by word
+  included) are a smooth right-to-left wipe across the joined text; a
+  multi-line box reveals line by line with its text; Style/Edit seek to
+  the clip start like 7B clips.
 - **Text style (Phase 8B):** bundled built-in presets + user-saved presets in
   one global (app-level) list; multiple stacked strokes and shadows per text
   (CapCut-style); style values are static per clip (no keyframes); gradient

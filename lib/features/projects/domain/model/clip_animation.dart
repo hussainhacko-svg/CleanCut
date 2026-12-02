@@ -208,12 +208,18 @@ abstract class ClipAnimation with _$ClipAnimation {
     if (intro case final i? when d.intro > 0 && t < d.intro) {
       // Progress towards rest: 0 = fully "entering", 1 = at rest.
       final p = Easing.easeOut.transform(t / d.intro);
-      delta = _combine(delta, _motionDelta(i.motion, 1 - p, entering: true));
+      delta = combineMotion(
+        delta,
+        clipMotionDelta(i.motion, 1 - p, entering: true),
+      );
     }
     final outStart = clipDurationUs - d.outro;
     if (outro case final o? when d.outro > 0 && t > outStart) {
       final q = Easing.easeIn.transform((t - outStart) / d.outro);
-      delta = _combine(delta, _motionDelta(o.motion, q, entering: false));
+      delta = combineMotion(
+        delta,
+        clipMotionDelta(o.motion, q, entering: false),
+      );
     }
     return delta;
   }
@@ -252,8 +258,9 @@ abstract class ClipAnimation with _$ClipAnimation {
 }
 
 /// [motion]'s delta at [amount] away from rest (0 = at rest, 1 = fully
-/// off / faded / resized). [entering] picks the In or Out form.
-MotionDelta _motionDelta(
+/// off / faded / resized). [entering] picks the In or Out form. Shared with
+/// text animations (Phase 8C).
+MotionDelta clipMotionDelta(
   ClipMotion motion,
   double amount, {
   required bool entering,
@@ -385,7 +392,9 @@ MotionDelta _comboDelta(ComboMotion motion, double p) {
   };
 }
 
-MotionDelta _combine(MotionDelta a, MotionDelta b) => (
+/// [a] followed by [b]: offsets and rotations add, scales and opacities
+/// multiply.
+MotionDelta combineMotion(MotionDelta a, MotionDelta b) => (
   dx: a.dx + b.dx,
   dy: a.dy + b.dy,
   scale: a.scale * b.scale,

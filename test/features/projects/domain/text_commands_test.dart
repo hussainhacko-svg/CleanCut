@@ -4,6 +4,8 @@ import 'package:cleancut/features/projects/domain/history/history.dart';
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transform.dart';
 import 'package:cleancut/features/projects/domain/model/keyframe.dart';
+import 'package:cleancut/features/projects/domain/model/project.dart';
+import 'package:cleancut/features/projects/domain/model/text_animation.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
@@ -380,5 +382,107 @@ void main() {
         expect(p.textTracks, isEmpty);
       },
     );
+
+    group('SetTextAnimationCommand', () {
+      Project base() => AddTextCommand(
+        text: 'Hi',
+        atUs: 0,
+        durationUs: 2000000,
+        newId: () => 't0',
+        newTrackId: () => 'tt0',
+      ).apply(project(mainSeconds: [6]));
+
+      test('sets, clamps durations and loop period, and undoes', () {
+        final p0 = base();
+        final history = History.initial(p0).apply(
+          const SetTextAnimationCommand(
+            't0',
+            TextAnimation(
+              intro: TextTimedMotion(
+                motion: TextMotion.typewriter,
+                durationUs: 9000000,
+              ),
+              outro: TextTimedMotion(motion: TextMotion.fade, durationUs: 1),
+            ),
+          ),
+        );
+        final a = locateTextClip(history.present, 't0')!.clip.animation;
+        expect(a.intro!.durationUs, 2000000);
+        expect(a.outro!.durationUs, 100000);
+        expect(history.undo().present, p0);
+
+        final looped = const SetTextAnimationCommand(
+          't0',
+          TextAnimation(
+            loop: TextLoopMotion(motion: TextLoop.pulse, periodUs: 1),
+          ),
+        ).apply(p0);
+        expect(
+          locateTextClip(looped, 't0')!.clip.animation.loop!.periodUs,
+          TextAnimationLimits.minLoopPeriodUs,
+        );
+      });
+
+      test('drops In / Out when a Loop is set', () {
+        final p = const SetTextAnimationCommand(
+          't0',
+          TextAnimation(
+            intro: TextTimedMotion(motion: TextMotion.fade),
+            loop: TextLoopMotion(motion: TextLoop.swing),
+          ),
+        ).apply(base());
+        final a = locateTextClip(p, 't0')!.clip.animation;
+        expect(a.intro, isNull);
+        expect(a.loop!.motion, TextLoop.swing);
+      });
+
+      test('rejects an unknown clip', () {
+        expect(
+          () => const SetTextAnimationCommand(
+            'nope',
+            TextAnimation.none,
+          ).apply(base()),
+          throwsA(isA<InvalidEditException>()),
+        );
+      });
+
+      test('coalesces only drags', () {
+        expect(
+          const SetTextAnimationCommand('t0', TextAnimation.none).coalesceKey,
+          isNull,
+        );
+        expect(
+          const SetTextAnimationCommand(
+            't0',
+            TextAnimation.none,
+            coalesce: true,
+          ).coalesceKey,
+          isNotNull,
+        );
+      });
+
+      test('split keeps In left and Out right; duplicate copies it', () {
+        const intro = TextTimedMotion(motion: TextMotion.typewriter);
+        const outro = TextTimedMotion(motion: TextMotion.wipe);
+        var p = const SetTextAnimationCommand(
+          't0',
+          TextAnimation(intro: intro, outro: outro),
+        ).apply(base());
+        p = DuplicateTextCommand('t0', newId: () => 'copy').apply(p);
+        expect(
+          locateTextClip(p, 'copy')!.clip.animation,
+          const TextAnimation(intro: intro, outro: outro),
+        );
+        p = SplitTextCommand('t0', timeUs: 1000000, newId: () => 't1').apply(p);
+        expect(
+          locateTextClip(p, 't0')!.clip.animation,
+          const TextAnimation(intro: intro),
+        );
+        expect(
+          locateTextClip(p, 't1')!.clip.animation,
+          const TextAnimation(outro: outro),
+        );
+      });
+    });
   });
 }

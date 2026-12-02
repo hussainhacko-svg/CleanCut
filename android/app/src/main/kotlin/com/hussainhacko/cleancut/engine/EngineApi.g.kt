@@ -308,6 +308,28 @@ enum class SpecTextAlignment(val raw: Int) {
   }
 }
 
+/** What a text reveal (Phase 8C) uncovers one step at a time. */
+enum class SpecRevealUnit(val raw: Int) {
+  /**
+   * One grapheme cluster at a time in reading order; lines with Arabic
+   * script use a smooth wipe in reading direction instead, so joined
+   * letters never split.
+   */
+  GRAPHEME(0),
+  /** One word at a time in reading order (whole intact words, including Arabic). */
+  WORD(1),
+  /** A smooth wipe across the whole text block in its reading direction. */
+  WIPE(2);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): SpecRevealUnit? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /** Player status, mirroring Media3's `Player.STATE_*`. */
 enum class PlaybackStatus(val raw: Int) {
   IDLE(0),
@@ -1139,6 +1161,70 @@ data class TextShadowSpec (
 }
 
 /**
+ * A text reveal window at clip-relative timeline time [timeUs] (Phase 8C).
+ *
+ * Each unit has an order in `[0, 1)` (reading order); a unit is visible
+ * while `lo <= order < hi`, with a linear [softness]-wide fade at both
+ * edges (0 = hard step). The engine interpolates [lo] / [hi] linearly
+ * between samples of the same [unit] and holds the earlier sample when
+ * the unit changes; before the first and after the last sample it holds
+ * the nearest one. No samples = fully visible.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class TextRevealSampleSpec (
+  val timeUs: Long,
+  val unit: SpecRevealUnit,
+  val lo: Double,
+  val hi: Double,
+  val softness: Double
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): TextRevealSampleSpec {
+      val timeUs = pigeonVar_list[0] as Long
+      val unit = pigeonVar_list[1] as SpecRevealUnit
+      val lo = pigeonVar_list[2] as Double
+      val hi = pigeonVar_list[3] as Double
+      val softness = pigeonVar_list[4] as Double
+      return TextRevealSampleSpec(timeUs, unit, lo, hi, softness)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      timeUs,
+      unit,
+      lo,
+      hi,
+      softness,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as TextRevealSampleSpec
+    return EngineApiPigeonUtils.deepEquals(this.timeUs, other.timeUs) && EngineApiPigeonUtils.deepEquals(this.unit, other.unit) && EngineApiPigeonUtils.deepEquals(this.lo, other.lo) && EngineApiPigeonUtils.deepEquals(this.hi, other.hi) && EngineApiPigeonUtils.deepEquals(this.softness, other.softness)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.timeUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.unit)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.lo)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.hi)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.softness)
+    return result
+  }
+  override fun toString(): String {
+    return "TextRevealSampleSpec(timeUs=$timeUs, unit=$unit, lo=$lo, hi=$hi, softness=$softness)"
+  }
+}
+
+/**
  * One text clip placed on a text track (Phase 8A, styles extended in 8B).
  *
  * Generated class from Pigeon that represents data sent in messages.
@@ -1187,7 +1273,9 @@ data class TextClipSpec (
   /** Box corner radius as a fraction of the font size. */
   val boxCornerRadius: Double,
   /** Clip-relative transform samples; one sample means constant. */
-  val transform: List<TransformSampleSpec>
+  val transform: List<TransformSampleSpec>,
+  /** Clip-relative reveal samples (Phase 8C); empty = fully visible. */
+  val reveal: List<TextRevealSampleSpec>
 )
  {
   companion object {
@@ -1216,7 +1304,8 @@ data class TextClipSpec (
       val boxPadding = pigeonVar_list[21] as Double
       val boxCornerRadius = pigeonVar_list[22] as Double
       val transform = pigeonVar_list[23] as List<TransformSampleSpec>
-      return TextClipSpec(startUs, durationUs, text, fontId, fontAsset, boldFontAsset, isVariableFont, fontSize, colorArgb, bold, italic, underline, alignment, letterSpacing, lineHeight, gradientStartArgb, gradientEndArgb, gradientAngleDegrees, strokes, shadows, boxColorArgb, boxPadding, boxCornerRadius, transform)
+      val reveal = pigeonVar_list[24] as List<TextRevealSampleSpec>
+      return TextClipSpec(startUs, durationUs, text, fontId, fontAsset, boldFontAsset, isVariableFont, fontSize, colorArgb, bold, italic, underline, alignment, letterSpacing, lineHeight, gradientStartArgb, gradientEndArgb, gradientAngleDegrees, strokes, shadows, boxColorArgb, boxPadding, boxCornerRadius, transform, reveal)
     }
   }
   fun toList(): List<Any?> {
@@ -1245,6 +1334,7 @@ data class TextClipSpec (
       boxPadding,
       boxCornerRadius,
       transform,
+      reveal,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1255,7 +1345,7 @@ data class TextClipSpec (
       return true
     }
     val other = other as TextClipSpec
-    return EngineApiPigeonUtils.deepEquals(this.startUs, other.startUs) && EngineApiPigeonUtils.deepEquals(this.durationUs, other.durationUs) && EngineApiPigeonUtils.deepEquals(this.text, other.text) && EngineApiPigeonUtils.deepEquals(this.fontId, other.fontId) && EngineApiPigeonUtils.deepEquals(this.fontAsset, other.fontAsset) && EngineApiPigeonUtils.deepEquals(this.boldFontAsset, other.boldFontAsset) && EngineApiPigeonUtils.deepEquals(this.isVariableFont, other.isVariableFont) && EngineApiPigeonUtils.deepEquals(this.fontSize, other.fontSize) && EngineApiPigeonUtils.deepEquals(this.colorArgb, other.colorArgb) && EngineApiPigeonUtils.deepEquals(this.bold, other.bold) && EngineApiPigeonUtils.deepEquals(this.italic, other.italic) && EngineApiPigeonUtils.deepEquals(this.underline, other.underline) && EngineApiPigeonUtils.deepEquals(this.alignment, other.alignment) && EngineApiPigeonUtils.deepEquals(this.letterSpacing, other.letterSpacing) && EngineApiPigeonUtils.deepEquals(this.lineHeight, other.lineHeight) && EngineApiPigeonUtils.deepEquals(this.gradientStartArgb, other.gradientStartArgb) && EngineApiPigeonUtils.deepEquals(this.gradientEndArgb, other.gradientEndArgb) && EngineApiPigeonUtils.deepEquals(this.gradientAngleDegrees, other.gradientAngleDegrees) && EngineApiPigeonUtils.deepEquals(this.strokes, other.strokes) && EngineApiPigeonUtils.deepEquals(this.shadows, other.shadows) && EngineApiPigeonUtils.deepEquals(this.boxColorArgb, other.boxColorArgb) && EngineApiPigeonUtils.deepEquals(this.boxPadding, other.boxPadding) && EngineApiPigeonUtils.deepEquals(this.boxCornerRadius, other.boxCornerRadius) && EngineApiPigeonUtils.deepEquals(this.transform, other.transform)
+    return EngineApiPigeonUtils.deepEquals(this.startUs, other.startUs) && EngineApiPigeonUtils.deepEquals(this.durationUs, other.durationUs) && EngineApiPigeonUtils.deepEquals(this.text, other.text) && EngineApiPigeonUtils.deepEquals(this.fontId, other.fontId) && EngineApiPigeonUtils.deepEquals(this.fontAsset, other.fontAsset) && EngineApiPigeonUtils.deepEquals(this.boldFontAsset, other.boldFontAsset) && EngineApiPigeonUtils.deepEquals(this.isVariableFont, other.isVariableFont) && EngineApiPigeonUtils.deepEquals(this.fontSize, other.fontSize) && EngineApiPigeonUtils.deepEquals(this.colorArgb, other.colorArgb) && EngineApiPigeonUtils.deepEquals(this.bold, other.bold) && EngineApiPigeonUtils.deepEquals(this.italic, other.italic) && EngineApiPigeonUtils.deepEquals(this.underline, other.underline) && EngineApiPigeonUtils.deepEquals(this.alignment, other.alignment) && EngineApiPigeonUtils.deepEquals(this.letterSpacing, other.letterSpacing) && EngineApiPigeonUtils.deepEquals(this.lineHeight, other.lineHeight) && EngineApiPigeonUtils.deepEquals(this.gradientStartArgb, other.gradientStartArgb) && EngineApiPigeonUtils.deepEquals(this.gradientEndArgb, other.gradientEndArgb) && EngineApiPigeonUtils.deepEquals(this.gradientAngleDegrees, other.gradientAngleDegrees) && EngineApiPigeonUtils.deepEquals(this.strokes, other.strokes) && EngineApiPigeonUtils.deepEquals(this.shadows, other.shadows) && EngineApiPigeonUtils.deepEquals(this.boxColorArgb, other.boxColorArgb) && EngineApiPigeonUtils.deepEquals(this.boxPadding, other.boxPadding) && EngineApiPigeonUtils.deepEquals(this.boxCornerRadius, other.boxCornerRadius) && EngineApiPigeonUtils.deepEquals(this.transform, other.transform) && EngineApiPigeonUtils.deepEquals(this.reveal, other.reveal)
   }
 
   override fun hashCode(): Int {
@@ -1284,10 +1374,11 @@ data class TextClipSpec (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.boxPadding)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.boxCornerRadius)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.transform)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.reveal)
     return result
   }
   override fun toString(): String {
-    return "TextClipSpec(startUs=$startUs, durationUs=$durationUs, text=$text, fontId=$fontId, fontAsset=$fontAsset, boldFontAsset=$boldFontAsset, isVariableFont=$isVariableFont, fontSize=$fontSize, colorArgb=$colorArgb, bold=$bold, italic=$italic, underline=$underline, alignment=$alignment, letterSpacing=$letterSpacing, lineHeight=$lineHeight, gradientStartArgb=$gradientStartArgb, gradientEndArgb=$gradientEndArgb, gradientAngleDegrees=$gradientAngleDegrees, strokes=$strokes, shadows=$shadows, boxColorArgb=$boxColorArgb, boxPadding=$boxPadding, boxCornerRadius=$boxCornerRadius, transform=$transform)"
+    return "TextClipSpec(startUs=$startUs, durationUs=$durationUs, text=$text, fontId=$fontId, fontAsset=$fontAsset, boldFontAsset=$boldFontAsset, isVariableFont=$isVariableFont, fontSize=$fontSize, colorArgb=$colorArgb, bold=$bold, italic=$italic, underline=$underline, alignment=$alignment, letterSpacing=$letterSpacing, lineHeight=$lineHeight, gradientStartArgb=$gradientStartArgb, gradientEndArgb=$gradientEndArgb, gradientAngleDegrees=$gradientAngleDegrees, strokes=$strokes, shadows=$shadows, boxColorArgb=$boxColorArgb, boxPadding=$boxPadding, boxCornerRadius=$boxCornerRadius, transform=$transform, reveal=$reveal)"
   }
 }
 
@@ -1547,95 +1638,105 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       135.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          PlaybackStatus.ofRaw(it.toInt())
+          SpecRevealUnit.ofRaw(it.toInt())
         }
       }
       136.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          SpeedStepSpec.fromList(it)
+        (readValue(buffer) as Long?)?.let {
+          PlaybackStatus.ofRaw(it.toInt())
         }
       }
       137.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TransformSampleSpec.fromList(it)
+          SpeedStepSpec.fromList(it)
         }
       }
       138.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          MaskSampleSpec.fromList(it)
+          TransformSampleSpec.fromList(it)
         }
       }
       139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          MaskSpec.fromList(it)
+          MaskSampleSpec.fromList(it)
         }
       }
       140.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ColorAdjustmentsSpec.fromList(it)
+          MaskSpec.fromList(it)
         }
       }
       141.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ClipStyleSpec.fromList(it)
+          ColorAdjustmentsSpec.fromList(it)
         }
       }
       142.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          BackgroundSpec.fromList(it)
+          ClipStyleSpec.fromList(it)
         }
       }
       143.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TransitionSpec.fromList(it)
+          BackgroundSpec.fromList(it)
         }
       }
       144.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ClipSpec.fromList(it)
+          TransitionSpec.fromList(it)
         }
       }
       145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlacedClipSpec.fromList(it)
+          ClipSpec.fromList(it)
         }
       }
       146.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          OverlayTrackSpec.fromList(it)
+          PlacedClipSpec.fromList(it)
         }
       }
       147.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextStrokeSpec.fromList(it)
+          OverlayTrackSpec.fromList(it)
         }
       }
       148.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextShadowSpec.fromList(it)
+          TextStrokeSpec.fromList(it)
         }
       }
       149.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextClipSpec.fromList(it)
+          TextShadowSpec.fromList(it)
         }
       }
       150.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextTrackSpec.fromList(it)
+          TextRevealSampleSpec.fromList(it)
         }
       }
       151.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          CompositionSpec.fromList(it)
+          TextClipSpec.fromList(it)
         }
       }
       152.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlayerStateEvent.fromList(it)
+          TextTrackSpec.fromList(it)
         }
       }
       153.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          CompositionSpec.fromList(it)
+        }
+      }
+      154.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerStateEvent.fromList(it)
+        }
+      }
+      155.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           WaveformData.fromList(it)
         }
@@ -1669,80 +1770,88 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
         stream.write(134)
         writeValue(stream, value.raw.toLong())
       }
-      is PlaybackStatus -> {
+      is SpecRevealUnit -> {
         stream.write(135)
         writeValue(stream, value.raw.toLong())
       }
-      is SpeedStepSpec -> {
+      is PlaybackStatus -> {
         stream.write(136)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is TransformSampleSpec -> {
+      is SpeedStepSpec -> {
         stream.write(137)
         writeValue(stream, value.toList())
       }
-      is MaskSampleSpec -> {
+      is TransformSampleSpec -> {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is MaskSpec -> {
+      is MaskSampleSpec -> {
         stream.write(139)
         writeValue(stream, value.toList())
       }
-      is ColorAdjustmentsSpec -> {
+      is MaskSpec -> {
         stream.write(140)
         writeValue(stream, value.toList())
       }
-      is ClipStyleSpec -> {
+      is ColorAdjustmentsSpec -> {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is BackgroundSpec -> {
+      is ClipStyleSpec -> {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is TransitionSpec -> {
+      is BackgroundSpec -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is ClipSpec -> {
+      is TransitionSpec -> {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is PlacedClipSpec -> {
+      is ClipSpec -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is OverlayTrackSpec -> {
+      is PlacedClipSpec -> {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is TextStrokeSpec -> {
+      is OverlayTrackSpec -> {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is TextShadowSpec -> {
+      is TextStrokeSpec -> {
         stream.write(148)
         writeValue(stream, value.toList())
       }
-      is TextClipSpec -> {
+      is TextShadowSpec -> {
         stream.write(149)
         writeValue(stream, value.toList())
       }
-      is TextTrackSpec -> {
+      is TextRevealSampleSpec -> {
         stream.write(150)
         writeValue(stream, value.toList())
       }
-      is CompositionSpec -> {
+      is TextClipSpec -> {
         stream.write(151)
         writeValue(stream, value.toList())
       }
-      is PlayerStateEvent -> {
+      is TextTrackSpec -> {
         stream.write(152)
         writeValue(stream, value.toList())
       }
-      is WaveformData -> {
+      is CompositionSpec -> {
         stream.write(153)
+        writeValue(stream, value.toList())
+      }
+      is PlayerStateEvent -> {
+        stream.write(154)
+        writeValue(stream, value.toList())
+      }
+      is WaveformData -> {
+        stream.write(155)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)

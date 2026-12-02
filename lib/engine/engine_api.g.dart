@@ -145,6 +145,20 @@ enum SpecTransitionType {
 /// Horizontal alignment of lines within a text clip (Phase 8A).
 enum SpecTextAlignment { left, center, right }
 
+/// What a text reveal (Phase 8C) uncovers one step at a time.
+enum SpecRevealUnit {
+  /// One grapheme cluster at a time in reading order; lines with Arabic
+  /// script use a smooth wipe in reading direction instead, so joined
+  /// letters never split.
+  grapheme,
+
+  /// One word at a time in reading order (whole intact words, including Arabic).
+  word,
+
+  /// A smooth wipe across the whole text block in its reading direction.
+  wipe,
+}
+
 /// Player status, mirroring Media3's `Player.STATE_*`.
 enum PlaybackStatus { idle, buffering, ready, ended }
 
@@ -1092,6 +1106,78 @@ class TextShadowSpec {
   }
 }
 
+/// A text reveal window at clip-relative timeline time [timeUs] (Phase 8C).
+///
+/// Each unit has an order in `[0, 1)` (reading order); a unit is visible
+/// while `lo <= order < hi`, with a linear [softness]-wide fade at both
+/// edges (0 = hard step). The engine interpolates [lo] / [hi] linearly
+/// between samples of the same [unit] and holds the earlier sample when
+/// the unit changes; before the first and after the last sample it holds
+/// the nearest one. No samples = fully visible.
+class TextRevealSampleSpec {
+  TextRevealSampleSpec({
+    required this.timeUs,
+    required this.unit,
+    required this.lo,
+    required this.hi,
+    required this.softness,
+  });
+
+  int timeUs;
+
+  SpecRevealUnit unit;
+
+  double lo;
+
+  double hi;
+
+  double softness;
+
+  List<Object?> _toList() {
+    return <Object?>[timeUs, unit, lo, hi, softness];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static TextRevealSampleSpec decode(Object result) {
+    result as List<Object?>;
+    return TextRevealSampleSpec(
+      timeUs: result[0]! as int,
+      unit: result[1]! as SpecRevealUnit,
+      lo: result[2]! as double,
+      hi: result[3]! as double,
+      softness: result[4]! as double,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! TextRevealSampleSpec || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(timeUs, other.timeUs) &&
+        _deepEquals(unit, other.unit) &&
+        _deepEquals(lo, other.lo) &&
+        _deepEquals(hi, other.hi) &&
+        _deepEquals(softness, other.softness);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'TextRevealSampleSpec(timeUs: $timeUs, unit: $unit, lo: $lo, hi: $hi, softness: $softness)';
+  }
+}
+
 /// One text clip placed on a text track (Phase 8A, styles extended in 8B).
 class TextClipSpec {
   TextClipSpec({
@@ -1119,6 +1205,7 @@ class TextClipSpec {
     required this.boxPadding,
     required this.boxCornerRadius,
     required this.transform,
+    this.reveal = const [],
   });
 
   /// Timeline start in microseconds.
@@ -1189,6 +1276,9 @@ class TextClipSpec {
   /// Clip-relative transform samples; one sample means constant.
   List<TransformSampleSpec> transform;
 
+  /// Clip-relative reveal samples (Phase 8C); empty = fully visible.
+  List<TextRevealSampleSpec> reveal;
+
   List<Object?> _toList() {
     return <Object?>[
       startUs,
@@ -1215,6 +1305,7 @@ class TextClipSpec {
       boxPadding,
       boxCornerRadius,
       transform,
+      reveal,
     ];
   }
 
@@ -1249,6 +1340,7 @@ class TextClipSpec {
       boxPadding: result[21]! as double,
       boxCornerRadius: result[22]! as double,
       transform: (result[23]! as List<Object?>).cast<TransformSampleSpec>(),
+      reveal: (result[24]! as List<Object?>).cast<TextRevealSampleSpec>(),
     );
   }
 
@@ -1284,7 +1376,8 @@ class TextClipSpec {
         _deepEquals(boxColorArgb, other.boxColorArgb) &&
         _deepEquals(boxPadding, other.boxPadding) &&
         _deepEquals(boxCornerRadius, other.boxCornerRadius) &&
-        _deepEquals(transform, other.transform);
+        _deepEquals(transform, other.transform) &&
+        _deepEquals(reveal, other.reveal);
   }
 
   @override
@@ -1293,7 +1386,7 @@ class TextClipSpec {
 
   @override
   String toString() {
-    return 'TextClipSpec(startUs: $startUs, durationUs: $durationUs, text: $text, fontId: $fontId, fontAsset: $fontAsset, boldFontAsset: $boldFontAsset, isVariableFont: $isVariableFont, fontSize: $fontSize, colorArgb: $colorArgb, bold: $bold, italic: $italic, underline: $underline, alignment: $alignment, letterSpacing: $letterSpacing, lineHeight: $lineHeight, gradientStartArgb: $gradientStartArgb, gradientEndArgb: $gradientEndArgb, gradientAngleDegrees: $gradientAngleDegrees, strokes: $strokes, shadows: $shadows, boxColorArgb: $boxColorArgb, boxPadding: $boxPadding, boxCornerRadius: $boxCornerRadius, transform: $transform)';
+    return 'TextClipSpec(startUs: $startUs, durationUs: $durationUs, text: $text, fontId: $fontId, fontAsset: $fontAsset, boldFontAsset: $boldFontAsset, isVariableFont: $isVariableFont, fontSize: $fontSize, colorArgb: $colorArgb, bold: $bold, italic: $italic, underline: $underline, alignment: $alignment, letterSpacing: $letterSpacing, lineHeight: $lineHeight, gradientStartArgb: $gradientStartArgb, gradientEndArgb: $gradientEndArgb, gradientAngleDegrees: $gradientAngleDegrees, strokes: $strokes, shadows: $shadows, boxColorArgb: $boxColorArgb, boxPadding: $boxPadding, boxCornerRadius: $boxCornerRadius, transform: $transform, reveal: $reveal)';
   }
 }
 
@@ -1578,62 +1671,68 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is SpecTextAlignment) {
       buffer.putUint8(134);
       writeValue(buffer, value.index);
-    } else if (value is PlaybackStatus) {
+    } else if (value is SpecRevealUnit) {
       buffer.putUint8(135);
       writeValue(buffer, value.index);
-    } else if (value is SpeedStepSpec) {
+    } else if (value is PlaybackStatus) {
       buffer.putUint8(136);
-      writeValue(buffer, value.encode());
-    } else if (value is TransformSampleSpec) {
+      writeValue(buffer, value.index);
+    } else if (value is SpeedStepSpec) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is MaskSampleSpec) {
+    } else if (value is TransformSampleSpec) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is MaskSpec) {
+    } else if (value is MaskSampleSpec) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is ColorAdjustmentsSpec) {
+    } else if (value is MaskSpec) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is ClipStyleSpec) {
+    } else if (value is ColorAdjustmentsSpec) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is BackgroundSpec) {
+    } else if (value is ClipStyleSpec) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is TransitionSpec) {
+    } else if (value is BackgroundSpec) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is ClipSpec) {
+    } else if (value is TransitionSpec) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlacedClipSpec) {
+    } else if (value is ClipSpec) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is OverlayTrackSpec) {
+    } else if (value is PlacedClipSpec) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is TextStrokeSpec) {
+    } else if (value is OverlayTrackSpec) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is TextShadowSpec) {
+    } else if (value is TextStrokeSpec) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is TextClipSpec) {
+    } else if (value is TextShadowSpec) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is TextTrackSpec) {
+    } else if (value is TextRevealSampleSpec) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is CompositionSpec) {
+    } else if (value is TextClipSpec) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PlayerStateEvent) {
+    } else if (value is TextTrackSpec) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is WaveformData) {
+    } else if (value is CompositionSpec) {
       buffer.putUint8(153);
+      writeValue(buffer, value.encode());
+    } else if (value is PlayerStateEvent) {
+      buffer.putUint8(154);
+      writeValue(buffer, value.encode());
+    } else if (value is WaveformData) {
+      buffer.putUint8(155);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1663,42 +1762,47 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : SpecTextAlignment.values[value];
       case 135:
         final value = readValue(buffer) as int?;
-        return value == null ? null : PlaybackStatus.values[value];
+        return value == null ? null : SpecRevealUnit.values[value];
       case 136:
-        return SpeedStepSpec.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : PlaybackStatus.values[value];
       case 137:
-        return TransformSampleSpec.decode(readValue(buffer)!);
+        return SpeedStepSpec.decode(readValue(buffer)!);
       case 138:
-        return MaskSampleSpec.decode(readValue(buffer)!);
+        return TransformSampleSpec.decode(readValue(buffer)!);
       case 139:
-        return MaskSpec.decode(readValue(buffer)!);
+        return MaskSampleSpec.decode(readValue(buffer)!);
       case 140:
-        return ColorAdjustmentsSpec.decode(readValue(buffer)!);
+        return MaskSpec.decode(readValue(buffer)!);
       case 141:
-        return ClipStyleSpec.decode(readValue(buffer)!);
+        return ColorAdjustmentsSpec.decode(readValue(buffer)!);
       case 142:
-        return BackgroundSpec.decode(readValue(buffer)!);
+        return ClipStyleSpec.decode(readValue(buffer)!);
       case 143:
-        return TransitionSpec.decode(readValue(buffer)!);
+        return BackgroundSpec.decode(readValue(buffer)!);
       case 144:
-        return ClipSpec.decode(readValue(buffer)!);
+        return TransitionSpec.decode(readValue(buffer)!);
       case 145:
-        return PlacedClipSpec.decode(readValue(buffer)!);
+        return ClipSpec.decode(readValue(buffer)!);
       case 146:
-        return OverlayTrackSpec.decode(readValue(buffer)!);
+        return PlacedClipSpec.decode(readValue(buffer)!);
       case 147:
-        return TextStrokeSpec.decode(readValue(buffer)!);
+        return OverlayTrackSpec.decode(readValue(buffer)!);
       case 148:
-        return TextShadowSpec.decode(readValue(buffer)!);
+        return TextStrokeSpec.decode(readValue(buffer)!);
       case 149:
-        return TextClipSpec.decode(readValue(buffer)!);
+        return TextShadowSpec.decode(readValue(buffer)!);
       case 150:
-        return TextTrackSpec.decode(readValue(buffer)!);
+        return TextRevealSampleSpec.decode(readValue(buffer)!);
       case 151:
-        return CompositionSpec.decode(readValue(buffer)!);
+        return TextClipSpec.decode(readValue(buffer)!);
       case 152:
-        return PlayerStateEvent.decode(readValue(buffer)!);
+        return TextTrackSpec.decode(readValue(buffer)!);
       case 153:
+        return CompositionSpec.decode(readValue(buffer)!);
+      case 154:
+        return PlayerStateEvent.decode(readValue(buffer)!);
+      case 155:
         return WaveformData.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);

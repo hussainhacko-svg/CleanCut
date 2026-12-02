@@ -235,8 +235,9 @@ abstract class _$TimelineSelectionController
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style panel follows taps between
-/// text clips; other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style and Text animation panels
+/// follow taps between text clips; other selection changes close any open
+/// panel.
 
 @ProviderFor(OpenToolPanel)
 final openToolPanelProvider = OpenToolPanelFamily._();
@@ -244,15 +245,17 @@ final openToolPanelProvider = OpenToolPanelFamily._();
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style panel follows taps between
-/// text clips; other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style and Text animation panels
+/// follow taps between text clips; other selection changes close any open
+/// panel.
 final class OpenToolPanelProvider
     extends $NotifierProvider<OpenToolPanel, ToolPanelKind?> {
   /// The tool panel open in a project's editor, if any. Selecting a transition
   /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
-  /// it follows the tapped clip), and the Text style panel follows taps between
-  /// text clips; other selection changes close any open panel.
+  /// it follows the tapped clip), and the Text style and Text animation panels
+  /// follow taps between text clips; other selection changes close any open
+  /// panel.
   OpenToolPanelProvider._({
     required OpenToolPanelFamily super.from,
     required String super.argument,
@@ -297,13 +300,14 @@ final class OpenToolPanelProvider
   }
 }
 
-String _$openToolPanelHash() => r'4be389c910820d83f34fd2615e78c9ab355a1f41';
+String _$openToolPanelHash() => r'b2bd7e2f4060cb2e33c92c3742c3694d3c2aba05';
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style panel follows taps between
-/// text clips; other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style and Text animation panels
+/// follow taps between text clips; other selection changes close any open
+/// panel.
 
 final class OpenToolPanelFamily extends $Family
     with
@@ -326,8 +330,9 @@ final class OpenToolPanelFamily extends $Family
   /// The tool panel open in a project's editor, if any. Selecting a transition
   /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
-  /// it follows the tapped clip), and the Text style panel follows taps between
-  /// text clips; other selection changes close any open panel.
+  /// it follows the tapped clip), and the Text style and Text animation panels
+  /// follow taps between text clips; other selection changes close any open
+  /// panel.
 
   OpenToolPanelProvider call(String projectId) =>
       OpenToolPanelProvider._(argument: projectId, from: this);
@@ -339,8 +344,9 @@ final class OpenToolPanelFamily extends $Family
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style panel follows taps between
-/// text clips; other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style and Text animation panels
+/// follow taps between text clips; other selection changes close any open
+/// panel.
 
 abstract class _$OpenToolPanel extends $Notifier<ToolPanelKind?> {
   late final _$args = ref.$arg as String;

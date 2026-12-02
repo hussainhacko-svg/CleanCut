@@ -24,6 +24,7 @@ import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/project_canvas.dart';
+import 'package:cleancut/features/projects/domain/model/text_animation.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/model/text_style_preset.dart';
@@ -44,6 +45,7 @@ import 'package:cleancut/features/projects/presentation/editor/panels/filters_pa
 import 'package:cleancut/features/projects/presentation/editor/panels/mask_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/ratio_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/speed_panel.dart';
+import 'package:cleancut/features/projects/presentation/editor/panels/text_animation_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/text_style_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/transform_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/transition_panel.dart';
@@ -374,6 +376,11 @@ class _Editor extends ConsumerWidget {
         ref
             .read(openToolPanelProvider(projectId).notifier)
             .open(ToolPanelKind.textStyle);
+      case DockTool.animation:
+        _seekOntoTextClip(ref, loc);
+        ref
+            .read(openToolPanelProvider(projectId).notifier)
+            .open(ToolPanelKind.textAnimation);
       case DockTool.split:
         final timeUs = ref.read(playbackPositionProvider(projectId));
         if (!canSplitTextAt(project, loc.clip.id, timeUs)) {
@@ -545,6 +552,11 @@ class _Editor extends ConsumerWidget {
         afterClipId: selection.afterClipId,
       );
     }
+    if (kind == ToolPanelKind.textAnimation) {
+      final textLoc = locateTextSelection(project, selection);
+      if (textLoc == null) return null;
+      return _TextAnimationPanelHost(projectId: projectId, clip: textLoc.clip);
+    }
     if (kind == ToolPanelKind.textStyle) {
       final textLoc = locateTextSelection(project, selection);
       if (textLoc == null) return null;
@@ -605,7 +617,8 @@ class _Editor extends ConsumerWidget {
       ),
       ToolPanelKind.ratio ||
       ToolPanelKind.transition ||
-      ToolPanelKind.textStyle => const SizedBox.shrink(),
+      ToolPanelKind.textStyle ||
+      ToolPanelKind.textAnimation => const SizedBox.shrink(),
     };
   }
 
@@ -1493,6 +1506,56 @@ class _ClipAnimationPanel extends ConsumerWidget {
             loc.clip.durationUs,
           ),
           AnimationPhase.combo => (0, loc.clip.durationUs),
+        };
+        unawaited(playback.playRange(loc.startUs + from, loc.startUs + to));
+      },
+      onClose: ref.read(openToolPanelProvider(projectId).notifier).close,
+    );
+  }
+}
+
+/// [TextAnimationPanel] bound to text [clip]: preset taps, typed values and
+/// Reset are discrete undo steps; slider drags coalesce and seal on release.
+/// A preset tap plays its part of the clip once.
+class _TextAnimationPanelHost extends ConsumerWidget {
+  const new({required this.projectId, required this.clip});
+
+  final String projectId;
+  final TextClip clip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.read(projectSessionProvider(projectId).notifier);
+    final playback = ref.read(playbackProvider(projectId).notifier);
+    return TextAnimationPanel(
+      // The panel follows taps between text clips; a fresh state per clip
+      // opens on that clip's tab.
+      key: ValueKey(('textAnimation', clip.id)),
+      animation: clip.animation,
+      clipDurationUs: clip.durationUs,
+      onSet: (next) => session
+        ..apply(SetTextAnimationCommand(clip.id, next))
+        ..seal(),
+      onDrag: (next) =>
+          session.apply(SetTextAnimationCommand(clip.id, next, coalesce: true)),
+      onDragEnd: session.seal,
+      onPreview: (phase) {
+        // Read the clip back after the edit: its animation just changed.
+        final project = ref
+            .read(projectSessionProvider(projectId))
+            .value
+            ?.history
+            .present;
+        final loc = project == null ? null : locateTextClip(project, clip.id);
+        if (loc == null) return;
+        final d = loc.clip.animation.playedDurations(loc.clip.durationUs);
+        final (from, to) = switch (phase) {
+          TextAnimationPhase.intro => (0, d.intro),
+          TextAnimationPhase.outro => (
+            loc.clip.durationUs - d.outro,
+            loc.clip.durationUs,
+          ),
+          TextAnimationPhase.loop => (0, loc.clip.durationUs),
         };
         unawaited(playback.playRange(loc.startUs + from, loc.startUs + to));
       },

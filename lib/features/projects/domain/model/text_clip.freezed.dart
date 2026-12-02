@@ -416,7 +416,8 @@ $TextBackgroundCopyWith<$Res>? get background {
 /// @nodoc
 mixin _$TextClip {
 
- String get id; String get text; int get durationUs; TextStyleSpec get style; ClipTransform get transform;
+ String get id; String get text; int get durationUs; TextStyleSpec get style; ClipTransform get transform;/// In / Out / Loop animation (Phase 8C).
+ TextAnimation get animation;
 /// Create a copy of TextClip
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -430,20 +431,20 @@ $TextClipCopyWith<TextClip> get copyWith => _$TextClipCopyWithImpl<TextClip>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as TextClip;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TextClip&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.durationUs, _this.durationUs) || other.durationUs == _this.durationUs)&&(identical(other.style, _this.style) || other.style == _this.style)&&(identical(other.transform, _this.transform) || other.transform == _this.transform));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TextClip&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.durationUs, _this.durationUs) || other.durationUs == _this.durationUs)&&(identical(other.style, _this.style) || other.style == _this.style)&&(identical(other.transform, _this.transform) || other.transform == _this.transform)&&(identical(other.animation, _this.animation) || other.animation == _this.animation));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as TextClip;
-  return Object.hash(runtimeType,_this.id,_this.text,_this.durationUs,_this.style,_this.transform);
+  return Object.hash(runtimeType,_this.id,_this.text,_this.durationUs,_this.style,_this.transform,_this.animation);
 }
 
 @override
 String toString() {
   final _this = this as TextClip;
-  return 'TextClip(id: ${_this.id}, text: ${_this.text}, durationUs: ${_this.durationUs}, style: ${_this.style}, transform: ${_this.transform})';
+  return 'TextClip(id: ${_this.id}, text: ${_this.text}, durationUs: ${_this.durationUs}, style: ${_this.style}, transform: ${_this.transform}, animation: ${_this.animation})';
 }
 
 
@@ -454,11 +455,11 @@ abstract mixin class $TextClipCopyWith<$Res>  {
   factory $TextClipCopyWith(TextClip value, $Res Function(TextClip) _then) = _$TextClipCopyWithImpl;
 @useResult
 $Res call({
- String id, String text, int durationUs, TextStyleSpec style, ClipTransform transform
+ String id, String text, int durationUs, TextStyleSpec style, ClipTransform transform, TextAnimation animation
 });
 
 
-$TextStyleSpecCopyWith<$Res> get style;$ClipTransformCopyWith<$Res> get transform;
+$TextStyleSpecCopyWith<$Res> get style;$ClipTransformCopyWith<$Res> get transform;$TextAnimationCopyWith<$Res> get animation;
 
 }
 /// @nodoc
@@ -471,14 +472,15 @@ class _$TextClipCopyWithImpl<$Res>
 
 /// Create a copy of TextClip
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? text = null,Object? durationUs = null,Object? style = null,Object? transform = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? text = null,Object? durationUs = null,Object? style = null,Object? transform = null,Object? animation = null,}) {
   return _then(TextClip(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,durationUs: null == durationUs ? _self.durationUs : durationUs // ignore: cast_nullable_to_non_nullable
 as int,style: null == style ? _self.style : style // ignore: cast_nullable_to_non_nullable
 as TextStyleSpec,transform: null == transform ? _self.transform : transform // ignore: cast_nullable_to_non_nullable
-as ClipTransform,
+as ClipTransform,animation: null == animation ? _self.animation : animation // ignore: cast_nullable_to_non_nullable
+as TextAnimation,
   ));
 }
 /// Create a copy of TextClip
@@ -498,6 +500,15 @@ $ClipTransformCopyWith<$Res> get transform {
   
   return $ClipTransformCopyWith<$Res>(_self.transform, (value) {
     return _then(_self.copyWith(transform: value));
+  });
+}/// Create a copy of TextClip
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TextAnimationCopyWith<$Res> get animation {
+  
+  return $TextAnimationCopyWith<$Res>(_self.animation, (value) {
+    return _then(_self.copyWith(animation: value));
   });
 }
 }
@@ -581,10 +592,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String text,  int durationUs,  TextStyleSpec style,  ClipTransform transform)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String text,  int durationUs,  TextStyleSpec style,  ClipTransform transform,  TextAnimation animation)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TextClip() when $default != null:
-return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform);case _:
+return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform,_that.animation);case _:
   return orElse();
 
 }
@@ -602,10 +613,10 @@ return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String text,  int durationUs,  TextStyleSpec style,  ClipTransform transform)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String text,  int durationUs,  TextStyleSpec style,  ClipTransform transform,  TextAnimation animation)  $default,) {final _that = this;
 switch (_that) {
 case _TextClip():
-return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform);case _:
+return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform,_that.animation);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -622,10 +633,10 @@ return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String text,  int durationUs,  TextStyleSpec style,  ClipTransform transform)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String text,  int durationUs,  TextStyleSpec style,  ClipTransform transform,  TextAnimation animation)?  $default,) {final _that = this;
 switch (_that) {
 case _TextClip() when $default != null:
-return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform);case _:
+return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform,_that.animation);case _:
   return null;
 
 }
@@ -637,7 +648,7 @@ return $default(_that.id,_that.text,_that.durationUs,_that.style,_that.transform
 @JsonSerializable()
 
 class _TextClip extends TextClip {
-  const _TextClip({required this.id, required this.text, required this.durationUs, this.style = const TextStyleSpec(), this.transform = const ClipTransform()}): super._();
+  const _TextClip({required this.id, required this.text, required this.durationUs, this.style = const TextStyleSpec(), this.transform = const ClipTransform(), this.animation = TextAnimation.none}): super._();
   factory _TextClip.fromJson(Map<String, dynamic> json) => _$TextClipFromJson(json);
 
 @override final  String id;
@@ -645,6 +656,8 @@ class _TextClip extends TextClip {
 @override final  int durationUs;
 @override@JsonKey() final  TextStyleSpec style;
 @override@JsonKey() final  ClipTransform transform;
+/// In / Out / Loop animation (Phase 8C).
+@override@JsonKey() final  TextAnimation animation;
 
 /// Create a copy of TextClip
 /// with the given fields replaced by the non-null parameter values.
@@ -659,18 +672,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TextClip&&(identical(other.id, id) || other.id == id)&&(identical(other.text, text) || other.text == text)&&(identical(other.durationUs, durationUs) || other.durationUs == durationUs)&&(identical(other.style, style) || other.style == style)&&(identical(other.transform, transform) || other.transform == transform));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TextClip&&(identical(other.id, id) || other.id == id)&&(identical(other.text, text) || other.text == text)&&(identical(other.durationUs, durationUs) || other.durationUs == durationUs)&&(identical(other.style, style) || other.style == style)&&(identical(other.transform, transform) || other.transform == transform)&&(identical(other.animation, animation) || other.animation == animation));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,text,durationUs,style,transform);
+    return Object.hash(runtimeType,id,text,durationUs,style,transform,animation);
 }
 
 @override
 String toString() {
-    return 'TextClip(id: $id, text: $text, durationUs: $durationUs, style: $style, transform: $transform)';
+    return 'TextClip(id: $id, text: $text, durationUs: $durationUs, style: $style, transform: $transform, animation: $animation)';
 }
 
 
@@ -681,11 +694,11 @@ abstract mixin class _$TextClipCopyWith<$Res> implements $TextClipCopyWith<$Res>
   factory _$TextClipCopyWith(_TextClip value, $Res Function(_TextClip) _then) = __$TextClipCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String text, int durationUs, TextStyleSpec style, ClipTransform transform
+ String id, String text, int durationUs, TextStyleSpec style, ClipTransform transform, TextAnimation animation
 });
 
 
-@override $TextStyleSpecCopyWith<$Res> get style;@override $ClipTransformCopyWith<$Res> get transform;
+@override $TextStyleSpecCopyWith<$Res> get style;@override $ClipTransformCopyWith<$Res> get transform;@override $TextAnimationCopyWith<$Res> get animation;
 
 }
 /// @nodoc
@@ -698,14 +711,15 @@ class __$TextClipCopyWithImpl<$Res>
 
 /// Create a copy of TextClip
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? text = null,Object? durationUs = null,Object? style = null,Object? transform = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? text = null,Object? durationUs = null,Object? style = null,Object? transform = null,Object? animation = null,}) {
   return _then(_TextClip(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
 as String,durationUs: null == durationUs ? _self.durationUs : durationUs // ignore: cast_nullable_to_non_nullable
 as int,style: null == style ? _self.style : style // ignore: cast_nullable_to_non_nullable
 as TextStyleSpec,transform: null == transform ? _self.transform : transform // ignore: cast_nullable_to_non_nullable
-as ClipTransform,
+as ClipTransform,animation: null == animation ? _self.animation : animation // ignore: cast_nullable_to_non_nullable
+as TextAnimation,
   ));
 }
 
@@ -726,6 +740,15 @@ $ClipTransformCopyWith<$Res> get transform {
   
   return $ClipTransformCopyWith<$Res>(_self.transform, (value) {
     return _then(_self.copyWith(transform: value));
+  });
+}/// Create a copy of TextClip
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TextAnimationCopyWith<$Res> get animation {
+  
+  return $TextAnimationCopyWith<$Res>(_self.animation, (value) {
+    return _then(_self.copyWith(animation: value));
   });
 }
 }

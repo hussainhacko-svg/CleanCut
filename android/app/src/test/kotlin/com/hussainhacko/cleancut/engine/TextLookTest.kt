@@ -33,6 +33,7 @@ class TextLookTest {
         boxPadding: Double = 0.0,
         boxCornerRadius: Double = 0.0,
         transform: List<TransformSampleSpec> = listOf(TransformSampleSpec(0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0)),
+        reveal: List<TextRevealSampleSpec> = emptyList(),
     ) = TextClipSpec(
         startUs = startUs,
         durationUs = durationUs,
@@ -58,6 +59,7 @@ class TextLookTest {
         boxPadding = boxPadding,
         boxCornerRadius = boxCornerRadius,
         transform = transform,
+        reveal = reveal,
     )
 
     private fun videoClip(durationUs: Long = 5_000_000L) = ClipSpec(

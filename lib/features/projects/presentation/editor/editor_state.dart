@@ -84,13 +84,17 @@ enum ToolPanelKind {
 
   /// Text font, color, spacing and alignment (Phase 8A).
   textStyle,
+
+  /// In / Out / Loop text animation (Phase 8C).
+  textAnimation,
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style panel follows taps between
-/// text clips; other selection changes close any open panel.
+/// it follows the tapped clip), and the Text style and Text animation panels
+/// follow taps between text clips; other selection changes close any open
+/// panel.
 @riverpod
 class OpenToolPanel extends _$OpenToolPanel {
   @override
@@ -102,7 +106,8 @@ class OpenToolPanel extends _$OpenToolPanel {
           !(state == ToolPanelKind.animation &&
               _isVisualClip(prev) &&
               _isVisualClip(next)) &&
-          !(state == ToolPanelKind.textStyle &&
+          !((state == ToolPanelKind.textStyle ||
+                  state == ToolPanelKind.textAnimation) &&
               prev is TextClipSelection &&
               next is TextClipSelection)) {
         state = null;

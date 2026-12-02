@@ -6,9 +6,11 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.icu.text.BreakIterator
 import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.text.Layout
@@ -26,6 +28,8 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 import io.flutter.FlutterInjector
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.LinkedHashMap
 import kotlin.math.ceil
 import kotlin.math.max
@@ -56,11 +60,15 @@ private data class TextTextureKey(
     val canvasHeight: Int,
 )
 
-private data class TextTextureEntry(
+private class TextTextureEntry(
     val texId: Int,
     val logicalWidthPx: Double,
     val logicalHeightPx: Double,
-)
+    val isRtl: Boolean,
+) {
+    /** Reveal order map texture (Phase 8C), built on first use; 0 = not built yet. */
+    var orderTexId: Int = 0
+}
 
 private data class FontCacheKey(
     val fontAsset: String,
@@ -130,10 +138,15 @@ internal object TextBitmapRasterizer {
     private const val RENDER_SCALE = 1.5f
     private const val MAX_BITMAP_SIDE = 2048
 
+    /** Order maps are built at this fraction of the text bitmap's resolution. */
+    private const val ORDER_MAP_DOWNSCALE = 2f
+
     data class RasterizedText(
         val bitmap: Bitmap,
         val logicalWidthPx: Double,
         val logicalHeightPx: Double,
+        /** Whether the first strong character is right-to-left (wipe direction). */
+        val isRtl: Boolean,
     )
 
     /** Draws [layout] with box, shadows, strokes (outermost first) and fill, in that order. */
@@ -211,13 +224,27 @@ internal object TextBitmapRasterizer {
         paint.shader = null
     }
 
-    fun rasterize(
+    /** A laid-out text block and where it sits in the rasterized bitmap. */
+    private class LaidOutText(
+        val layout: StaticLayout,
+        val paint: TextPaint,
+        val emPx: Float,
+        /** Layout-to-bitmap offset (before [clampScale]). */
+        val pad: Int,
+        val clampScale: Float,
+        val bitmapWidth: Int,
+        val bitmapHeight: Int,
+        val effectiveScale: Float,
+        val isRtl: Boolean,
+    )
+
+    private fun layOut(
         context: Context,
         text: String,
         style: PlannedTextStyle,
         canvasWidth: Int,
         canvasHeight: Int,
-    ): RasterizedText? {
+    ): LaidOutText? {
         if (text.isBlank()) return null
         val fontSizePx = style.fontSizePx(canvasWidth, canvasHeight)
         val scale = RENDER_SCALE
@@ -274,21 +301,110 @@ internal object TextBitmapRasterizer {
         val rawW = finalLayout.width + pad * 2
         val rawH = finalLayout.height + pad * 2
         val clampScale = min(1f, MAX_BITMAP_SIDE.toFloat() / max(rawW, rawH).coerceAtLeast(1))
-        val bmpW = (rawW * clampScale).roundToInt().coerceAtLeast(2)
-        val bmpH = (rawH * clampScale).roundToInt().coerceAtLeast(2)
+        return LaidOutText(
+            layout = finalLayout,
+            paint = paint,
+            emPx = emPx,
+            pad = pad,
+            clampScale = clampScale,
+            bitmapWidth = (rawW * clampScale).roundToInt().coerceAtLeast(2),
+            bitmapHeight = (rawH * clampScale).roundToInt().coerceAtLeast(2),
+            effectiveScale = scale * clampScale,
+            isRtl = isRtl,
+        )
+    }
 
-        val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+    fun rasterize(
+        context: Context,
+        text: String,
+        style: PlannedTextStyle,
+        canvasWidth: Int,
+        canvasHeight: Int,
+    ): RasterizedText? {
+        val laid = layOut(context, text, style, canvasWidth, canvasHeight) ?: return null
+        val bitmap = Bitmap.createBitmap(laid.bitmapWidth, laid.bitmapHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        if (clampScale < 1f) canvas.scale(clampScale, clampScale)
-        canvas.translate(pad.toFloat(), pad.toFloat())
-        drawStyled(canvas, finalLayout, paint, style, emPx)
+        if (laid.clampScale < 1f) canvas.scale(laid.clampScale, laid.clampScale)
+        canvas.translate(laid.pad.toFloat(), laid.pad.toFloat())
+        drawStyled(canvas, laid.layout, laid.paint, style, laid.emPx)
 
-        val effectiveScale = scale * clampScale
         return RasterizedText(
             bitmap = bitmap,
-            logicalWidthPx = bmpW.toDouble() / effectiveScale,
-            logicalHeightPx = bmpH.toDouble() / effectiveScale,
+            logicalWidthPx = laid.bitmapWidth.toDouble() / laid.effectiveScale,
+            logicalHeightPx = laid.bitmapHeight.toDouble() / laid.effectiveScale,
+            isRtl = laid.isRtl,
         )
+    }
+
+    /** Raw RGBA order map (see [buildOrderMap]) covering the same area as the text bitmap. */
+    class OrderMap(val bytes: ByteArray, val width: Int, val height: Int)
+
+    /**
+     * Builds the Phase 8C reveal order map for the same layout [rasterize] draws, at
+     * 1/[ORDER_MAP_DOWNSCALE] resolution. Unit bounds come from [Layout.getSelectionPath], which
+     * is BiDi-correct; lines with Arabic script become one smooth wipe (see [LineUnits.smooth]).
+     */
+    fun orderMap(
+        context: Context,
+        text: String,
+        style: PlannedTextStyle,
+        canvasWidth: Int,
+        canvasHeight: Int,
+    ): OrderMap? {
+        val laid = layOut(context, text, style, canvasWidth, canvasHeight) ?: return null
+        val layout = laid.layout
+        val pad = laid.pad.toFloat()
+        val mapW = ceil(laid.bitmapWidth / ORDER_MAP_DOWNSCALE).toInt().coerceAtLeast(1)
+        val mapH = ceil(laid.bitmapHeight / ORDER_MAP_DOWNSCALE).toInt().coerceAtLeast(1)
+        // Scale layout coordinates to exact order-map UVs even when bitmap dimensions are odd.
+        val toMapX = laid.clampScale * mapW / laid.bitmapWidth
+        val toMapY = laid.clampScale * mapH / laid.bitmapHeight
+
+        val path = Path()
+        val bounds = RectF()
+        fun boundsOf(from: Int, to: Int): Pair<Float, Float>? {
+            path.reset()
+            layout.getSelectionPath(from, to, path)
+            path.computeBounds(bounds, true)
+            if (bounds.width() <= 0f) return null
+            return (bounds.left + pad) * toMapX to (bounds.right + pad) * toMapX
+        }
+
+        val graphemeIter = BreakIterator.getCharacterInstance().apply { setText(text) }
+        val graphemeLines = ArrayList<LineUnits>()
+        val wordLines = ArrayList<LineUnits>()
+        for (line in 0 until layout.lineCount) {
+            val start = layout.getLineStart(line)
+            val end = layout.getLineEnd(line)
+            val top = (layout.getLineTop(line) + pad) * toMapY
+            val bottom = (layout.getLineBottom(line) + pad) * toMapY
+            // Per-line direction (falling back to paragraph direction for neutral lines) so an
+            // Arabic line wrapped inside an LTR paragraph still wipes right-to-left.
+            val paraRtl = layout.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+            val lineHeuristic = if (paraRtl) {
+                TextDirectionHeuristics.FIRSTSTRONG_RTL
+            } else {
+                TextDirectionHeuristics.FIRSTSTRONG_LTR
+            }
+            val rtl = lineHeuristic.isRtl(text, start, end - start)
+            // Owner decision (Phase 8C): every reveal of an Arabic line, Word by word included,
+            // is one smooth right-to-left wipe within its slice of the reading order.
+            val smooth = PlannedTextStyle.containsArabic(text.substring(start, end))
+
+            val graphemes = ArrayList<Pair<Float, Float>>()
+            var a = start
+            while (a < end) {
+                val b = graphemeIter.following(a).let { if (it == BreakIterator.DONE) end else min(it, end) }
+                if (!text.substring(a, b).isBlank()) boundsOf(a, b)?.let(graphemes::add)
+                a = b
+            }
+            graphemeLines.add(LineUnits(top, bottom, rtl, smooth, graphemes))
+
+            val words = wordSpans(text, start, end).mapNotNull { (from, to) -> boundsOf(from, to) }
+            wordLines.add(LineUnits(top, bottom, rtl, smooth, words))
+        }
+        val bytes = buildOrderMap(mapW, mapH, orderLinesOf(graphemeLines), orderLinesOf(wordLines))
+        return OrderMap(bytes, mapW, mapH)
     }
 }
 
@@ -336,6 +452,9 @@ private class TextRenderProgram(
                 val clipTimeUs = (presentationTimeUs - clip.startUs).coerceIn(0L, clip.durationUs)
                 val sample = clip.transformAt(clipTimeUs)
                 if (sample.opacity <= 0.001) continue
+                // A fully open window needs no order map; a closed one draws nothing.
+                val reveal = clip.revealAt(clipTimeUs)?.takeUnless { it.isFullyOpen }
+                if (reveal?.isFullyClosed == true) continue
 
                 val entry = textureFor(clip) ?: continue
                 if (!blendEnabled) {
@@ -356,6 +475,7 @@ private class TextRenderProgram(
                 overlayProgram.setBufferAttribute("aPosition", verts, 2)
                 overlayProgram.setSamplerTexIdUniform("uTex", entry.texId, 0)
                 overlayProgram.setFloatUniform("uOpacity", sample.opacity.toFloat().coerceIn(0f, 1f))
+                setRevealUniforms(clip, entry, reveal)
                 overlayProgram.bindAttributesAndUniforms()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             }
@@ -367,6 +487,63 @@ private class TextRenderProgram(
         } catch (e: GlUtil.GlException) {
             throw VideoFrameProcessingException(e, presentationTimeUs)
         }
+    }
+
+    /** Sets the Phase 8C reveal window; [reveal] null = fully visible. */
+    private fun setRevealUniforms(clip: PlannedTextClip, entry: TextTextureEntry, reveal: RevealSample?) {
+        var mode = reveal?.unit?.shaderMode ?: 0f
+        if (reveal != null && reveal.unit != RevealUnit.WIPE && orderTextureFor(clip, entry) == 0) {
+            // No order map (e.g. nothing but whitespace): fall back to the block wipe.
+            mode = RevealUnit.WIPE.shaderMode
+        }
+        val orderTex = if (entry.orderTexId != 0) entry.orderTexId else entry.texId
+        overlayProgram.setSamplerTexIdUniform("uOrder", orderTex, 1)
+        overlayProgram.setFloatUniform("uMode", mode)
+        overlayProgram.setFloatUniform("uLo", (reveal?.lo ?: 0.0).toFloat())
+        overlayProgram.setFloatUniform("uHi", (reveal?.hi ?: 2.0).toFloat())
+        overlayProgram.setFloatUniform("uSoft", (reveal?.softness ?: 0.0).toFloat())
+        overlayProgram.setFloatUniform("uRtl", if (entry.isRtl) 1f else 0f)
+    }
+
+    /** The clip's order map texture, built and uploaded on first use; 0 when there is none. */
+    private fun orderTextureFor(clip: PlannedTextClip, entry: TextTextureEntry): Int {
+        if (entry.orderTexId != 0) return entry.orderTexId
+        val map = TextBitmapRasterizer.orderMap(context, clip.text, clip.style, canvasWidth, canvasHeight)
+            ?: return 0
+        entry.orderTexId = uploadOrderTexture(map)
+        return entry.orderTexId
+    }
+
+    /**
+     * Uploads raw RGBA order bytes with nearest sampling: the order values must reach the shader
+     * exactly, never premultiplied or blended across unit boundaries.
+     */
+    private fun uploadOrderTexture(map: TextBitmapRasterizer.OrderMap): Int {
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        val id = ids[0]
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+        val buffer = ByteBuffer.allocateDirect(map.bytes.size).order(ByteOrder.nativeOrder())
+        buffer.put(map.bytes).position(0)
+        GLES20.glTexImage2D(
+            GLES20.GL_TEXTURE_2D,
+            0,
+            GLES20.GL_RGBA,
+            map.width,
+            map.height,
+            0,
+            GLES20.GL_RGBA,
+            GLES20.GL_UNSIGNED_BYTE,
+            buffer,
+        )
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4)
+        GlUtil.checkGlError()
+        return id
     }
 
     private fun textureFor(clip: PlannedTextClip): TextTextureEntry? {
@@ -385,6 +562,7 @@ private class TextRenderProgram(
             texId = texId,
             logicalWidthPx = rasterized.logicalWidthPx,
             logicalHeightPx = rasterized.logicalHeightPx,
+            isRtl = rasterized.isRtl,
         )
         textureCache[key] = entry
         return entry
@@ -404,10 +582,15 @@ private class TextRenderProgram(
         while (iter.hasNext()) {
             val (key, entry) = iter.next()
             if (key !in activeKeys) {
-                GlUtil.deleteTexture(entry.texId)
+                deleteEntry(entry)
                 iter.remove()
             }
         }
+    }
+
+    private fun deleteEntry(entry: TextTextureEntry) {
+        GlUtil.deleteTexture(entry.texId)
+        if (entry.orderTexId != 0) GlUtil.deleteTexture(entry.orderTexId)
     }
 
     private fun uploadBitmapTexture(bitmap: Bitmap): Int {
@@ -426,7 +609,7 @@ private class TextRenderProgram(
 
     override fun release() {
         for (entry in textureCache.values) {
-            runCatching { GlUtil.deleteTexture(entry.texId) }
+            runCatching { deleteEntry(entry) }
         }
         textureCache.clear()
         runCatching { copyProgram.delete() }
@@ -484,13 +667,48 @@ private class TextRenderProgram(
             }
         """
 
+        // Phase 8C reveal: uMode 0 = none, 1 = grapheme order (R,G), 2 = word order (B,A),
+        // 3 = block wipe along x (flipped for RTL). Orders are 16-bit, so highp where available.
         private const val FRAGMENT_OVERLAY = """
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             uniform sampler2D uTex;
+            uniform sampler2D uOrder;
             uniform float uOpacity;
+            uniform float uMode;
+            uniform float uLo;
+            uniform float uHi;
+            uniform float uSoft;
+            uniform float uRtl;
             varying vec2 vTexCoord;
+            // Keep intermediates <= 256 so even an fp16 mediump fallback never overflows.
+            float decodeOrder(vec2 hl) {
+                return (floor(hl.x * 255.0 + 0.5) + floor(hl.y * 255.0 + 0.5) * 0.00390625)
+                    * 0.003906309606;
+            }
             void main() {
-                gl_FragColor = texture2D(uTex, vTexCoord) * uOpacity;
+                vec4 color = texture2D(uTex, vTexCoord) * uOpacity;
+                if (uMode > 0.5) {
+                    float order;
+                    if (uMode > 2.5) {
+                        order = uRtl > 0.5 ? 1.0 - vTexCoord.x : vTexCoord.x;
+                    } else {
+                        vec4 m = texture2D(uOrder, vTexCoord);
+                        order = uMode < 1.5 ? decodeOrder(m.rg) : decodeOrder(m.ba);
+                    }
+                    float a;
+                    if (uSoft <= 0.0) {
+                        a = step(uLo, order) * (1.0 - step(uHi, order));
+                    } else {
+                        a = clamp((uHi - order) / uSoft, 0.0, 1.0)
+                            * clamp((order - uLo) / uSoft + 1.0, 0.0, 1.0);
+                    }
+                    color *= a;
+                }
+                gl_FragColor = color;
             }
         """
     }
