@@ -45,7 +45,7 @@ _Clip _$ClipFromJson(Map<String, dynamic> json) => _Clip(
       ? ClipAnimation.none
       : ClipAnimation.fromJson(json['animation'] as Map<String, dynamic>),
   volume: json['volume'] == null
-      ? const Animatable<double>.constant(1.0)
+      ? const Animatable<double>.constant(1)
       : const AnimatableDoubleConverter().fromJson(
           json['volume'] as Map<String, dynamic>,
         ),
@@ -91,7 +91,7 @@ _AudioClip _$AudioClipFromJson(Map<String, dynamic> json) => _AudioClip(
   speed: (json['speed'] as num?)?.toDouble() ?? 1.0,
   keepPitch: json['keepPitch'] as bool? ?? true,
   volume: json['volume'] == null
-      ? const Animatable<double>.constant(1.0)
+      ? const Animatable<double>.constant(1)
       : const AnimatableDoubleConverter().fromJson(
           json['volume'] as Map<String, dynamic>,
         ),

@@ -186,6 +186,9 @@ CompositionSpec compositionSpecOf(
   );
 }
 
+/// Samples per second for an eased volume segment.
+const _easedVolumeSamplesPerSecond = 20;
+
 /// Samples a clip's [volume] curve and effective fades into an
 /// [AudioEnvelopeSpec] (Phase 9).
 AudioEnvelopeSpec audioEnvelopeSpecOf(
@@ -205,16 +208,27 @@ AudioEnvelopeSpec audioEnvelopeSpecOf(
     case ConstantAnimatable<double>(:final value):
       samples = [VolumeSampleSpec(timeUs: 0, gain: value)];
     case KeyframedAnimatable<double>(:final keyframes):
-      final first = keyframes.first.timeUs;
-      final last = keyframes.last.timeUs;
       final times = <int>{
         for (final k in keyframes) k.timeUs,
         if (durationUs > 0) durationUs,
       };
-      if (last > first && fps > 0) {
-        final stepUs = math.max(1, (Micros.perSecond / fps).round());
-        final limit = math.min(last, durationUs > 0 ? durationUs : last);
-        for (var t = first; t <= limit; t += stepUs) {
+      // The engine interpolates linearly between samples, so a linear
+      // segment needs only its keyframes; an eased one is sampled at most
+      // [_easedVolumeSamplesPerSecond] times a second (never finer than a
+      // frame), which keeps long clips from sending thousands of samples.
+      final frameUs = fps > 0 ? (Micros.perSecond / fps).round() : 1;
+      final stepUs = math.max(
+        math.max(1, frameUs),
+        Micros.perSecond ~/ _easedVolumeSamplesPerSecond,
+      );
+      for (var i = 0; i < keyframes.length - 1; i++) {
+        final from = keyframes[i];
+        if (from.easing.isLinear) continue;
+        final to = keyframes[i + 1];
+        final end = durationUs > 0
+            ? math.min(to.timeUs, durationUs)
+            : to.timeUs;
+        for (var t = from.timeUs + stepUs; t < end; t += stepUs) {
           times.add(t);
         }
       }

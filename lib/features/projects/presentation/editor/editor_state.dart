@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cleancut/core/storage/app_directories.dart';
 import 'package:cleancut/engine/media_engine.dart';
@@ -104,7 +105,9 @@ enum ToolPanelKind {
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// boundary opens [ToolPanelKind.transition]; a panel stays open when its
+/// clip only changes lanes, the Voiceover panel stays open while a take is
+/// counting down or recording, the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
 /// it follows the tapped clip), the Volume panel follows taps between
 /// video/audio clips, and the Text style and Text animation panels follow taps
@@ -117,6 +120,8 @@ class OpenToolPanel extends _$OpenToolPanel {
       if (next is TransitionSelection) {
         state = ToolPanelKind.transition;
       } else if (prev != next &&
+          !_sameClip(prev, next) &&
+          !(state == ToolPanelKind.voiceover && _voiceoverBusy()) &&
           !(state == ToolPanelKind.animation &&
               _isVisualClip(prev) &&
               _isVisualClip(next)) &&
@@ -132,6 +137,25 @@ class OpenToolPanel extends _$OpenToolPanel {
     });
     return null;
   }
+
+  /// A voiceover take keeps its panel (and Stop button) on screen.
+  bool _voiceoverBusy() =>
+      ref.read(voiceoverControllerProvider(projectId)).isBusy;
+
+  /// The same clip on another lane (a lane move, its undo, or a speed change
+  /// that bumped it): the panel keeps editing it.
+  static bool _sameClip(TimelineSelection? a, TimelineSelection? b) => switch ((
+    a,
+    b,
+  )) {
+    (OverlaySelection(clipId: final x), OverlaySelection(clipId: final y)) ||
+    (TextClipSelection(clipId: final x), TextClipSelection(clipId: final y)) ||
+    (
+      AudioSelection(clipId: final x),
+      AudioSelection(clipId: final y),
+    ) => x == y,
+    _ => false,
+  };
 
   static bool _isVisualClip(TimelineSelection? s) =>
       s is MainClipSelection || s is OverlaySelection;
@@ -292,6 +316,9 @@ class VoiceoverController extends _$VoiceoverController {
   int _sessionToken = 0;
   bool _recording = false;
 
+  /// Whether this controller muted (and may be playing) the preview.
+  bool _previewMuted = false;
+
   @override
   VoiceoverState build(String projectId) {
     final recorder = ref.watch(voiceRecorderProvider);
@@ -304,12 +331,7 @@ class VoiceoverController extends _$VoiceoverController {
       if (!ref.mounted) return;
       _recording = false;
       _cleanupTimers();
-      unawaited(
-        ref
-            .read(playbackProvider(projectId).notifier)
-            .setPreviewMuted(muted: false),
-      );
-      unawaited(ref.read(playbackProvider(projectId).notifier).pause());
+      unawaited(_restorePreview());
       state = state.copyWith(
         phase: VoiceoverPhase.idle,
         countdownRemaining: 0,
@@ -328,6 +350,26 @@ class VoiceoverController extends _$VoiceoverController {
       }
     });
     return const VoiceoverState();
+  }
+
+  /// Pauses and unmutes the preview if this controller muted it.
+  Future<void> _restorePreview() async {
+    if (!_previewMuted || !ref.mounted) return;
+    _previewMuted = false;
+    final playback = ref.read(playbackProvider(projectId).notifier);
+    await playback.pause();
+    await playback.setPreviewMuted(muted: false);
+  }
+
+  /// Completes once the playhead moves past [us], or after a timeout.
+  Future<void> _playheadPast(int us) {
+    final moved = Completer<void>();
+    final sub = ref.listen(playbackPositionProvider(projectId), (_, pos) {
+      if (pos > us && !moved.isCompleted) moved.complete();
+    });
+    return moved.future
+        .timeout(const Duration(seconds: 2), onTimeout: () {})
+        .whenComplete(sub.close);
   }
 
   void _cleanupTimers() {
@@ -403,37 +445,49 @@ class VoiceoverController extends _$VoiceoverController {
       final docs = await ref.read(appDocumentsDirectoryProvider.future);
       if (!ref.mounted || token != _sessionToken) return;
       final fileId = ref.read(idGeneratorProvider)();
-      final path = joinPath(docs, [
-        'projects',
-        projectId,
-        'voiceovers',
-        '$fileId.m4a',
-      ]);
+      // Not inside the project's folder: deleting a project (undoably) or
+      // duplicating it must not delete or share its recordings.
+      final path = joinPath(docs, ['voiceovers', '$fileId.m4a']);
       final playback = ref.read(playbackProvider(projectId).notifier);
+      _previewMuted = true;
       await playback.setPreviewMuted(muted: true);
-      await ref.read(voiceRecorderProvider).startRecording(path);
-      _recording = true;
-      if (!ref.mounted || token != _sessionToken) {
-        _recording = false;
-        await ref.read(voiceRecorderProvider).cancelRecording();
-        await playback.setPreviewMuted(muted: false);
-        return;
-      }
 
       final project = ref
           .read(projectSessionProvider(projectId))
           .value
           ?.history
           .present;
-      if (project != null && startUs < project.durationUs) {
+      final plays = project != null && startUs < project.durationUs;
+      if (plays) {
+        // Media3 takes a few hundred ms to start playing: record only once
+        // the playhead moves, so the take lines up with the picture.
+        final baseUs = math.max(
+          startUs,
+          ref.read(playbackPositionProvider(projectId)),
+        );
         await playback.play();
+        await _playheadPast(baseUs);
+        if (!ref.mounted || token != _sessionToken) return;
       }
+
+      await ref.read(voiceRecorderProvider).startRecording(path);
+      _recording = true;
+      if (!ref.mounted || token != _sessionToken) {
+        _recording = false;
+        await ref.read(voiceRecorderProvider).cancelRecording();
+        await _restorePreview();
+        return;
+      }
+      // The take starts where the playhead is once the mic is running.
+      final clipStartUs = plays
+          ? math.max(startUs, ref.read(playbackPositionProvider(projectId)))
+          : startUs;
 
       _stopwatch = Stopwatch()..start();
       state = state.copyWith(
         phase: VoiceoverPhase.recording,
         countdownRemaining: 0,
-        startUs: startUs,
+        startUs: clipStartUs,
         elapsedUs: 0,
         amplitude: 0,
         clearError: true,
@@ -444,7 +498,7 @@ class VoiceoverController extends _$VoiceoverController {
         state = state.copyWith(elapsedUs: elapsed);
         // Keep the playhead moving even when recording past the existing end.
         final currentPos = ref.read(playbackPositionProvider(projectId));
-        final desiredPos = startUs + elapsed;
+        final desiredPos = clipStartUs + elapsed;
         if (desiredPos > currentPos) {
           ref
               .read(playbackPositionProvider(projectId).notifier)
@@ -452,11 +506,12 @@ class VoiceoverController extends _$VoiceoverController {
         }
       });
     } on Object catch (e) {
+      // A cancel (new token) already restored the preview.
       if (!ref.mounted || token != _sessionToken) return;
+      _recording = false;
       _cleanupTimers();
-      await ref
-          .read(playbackProvider(projectId).notifier)
-          .setPreviewMuted(muted: false);
+      await _restorePreview();
+      if (!ref.mounted) return;
       state = state.copyWith(
         phase: VoiceoverPhase.idle,
         countdownRemaining: 0,
@@ -481,7 +536,7 @@ class VoiceoverController extends _$VoiceoverController {
     final playback = ref.read(playbackProvider(projectId).notifier);
     await playback.pause();
     final recorded = await ref.read(voiceRecorderProvider).stopRecording();
-    await playback.setPreviewMuted(muted: false);
+    await _restorePreview();
     if (!ref.mounted) return null;
     state = const VoiceoverState();
     if (recorded == null || recorded.durationUs <= 0) return null;
@@ -516,12 +571,9 @@ class VoiceoverController extends _$VoiceoverController {
     _sessionToken++;
     _recording = false;
     _cleanupTimers();
-    if (wasRecording) {
-      final playback = ref.read(playbackProvider(projectId).notifier);
-      await playback.pause();
-      await ref.read(voiceRecorderProvider).cancelRecording();
-      await playback.setPreviewMuted(muted: false);
-    }
+    if (wasRecording) await ref.read(voiceRecorderProvider).cancelRecording();
+    // Also after a cancel between muting and the recorder starting.
+    await _restorePreview();
     if (ref.mounted) state = const VoiceoverState();
   }
 }

@@ -6,13 +6,15 @@ import 'package:cleancut/engine/media_engine.dart';
 import 'package:cleancut/features/projects/data/composition_mapper.dart';
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
 import 'package:cleancut/features/projects/domain/model/clip.dart';
+import 'package:cleancut/features/projects/domain/model/easing.dart';
 import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
+import 'package:cleancut/features/projects/domain/timeline/timeline_selection.dart';
 import 'package:cleancut/features/projects/presentation/editor/editor_state.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/voiceover_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/volume_panel.dart';
 import 'package:cleancut/features/projects/presentation/project_screen.dart';
-import 'package:flutter/material.dart' hide Animatable;
+import 'package:flutter/material.dart' hide Animatable, Easing;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -189,6 +191,37 @@ void main() {
   });
 
   group('Composition mapper audio envelope tests', () {
+    test('volume keyframes on a long clip stay a small sample list', () {
+      const hourUs = 3600 * 1000000;
+      final linear = audioEnvelopeSpecOf(
+        Animatable<double>.keyframed([
+          Keyframe(timeUs: 0, value: 0.2),
+          Keyframe(timeUs: hourUs, value: 1.8),
+        ]),
+        fadeInUs: 0,
+        fadeOutUs: 0,
+        durationUs: hourUs,
+        fps: 30,
+      );
+      // The engine interpolates linearly: the keyframes are enough.
+      expect(linear.volumeSamples.map((s) => s.timeUs), [0, hourUs]);
+
+      final eased = Animatable<double>.keyframed([
+        Keyframe(timeUs: 0, value: 0.2, easing: Easing.easeInOut),
+        Keyframe(timeUs: hourUs, value: 1.8),
+      ]);
+      final spec = audioEnvelopeSpecOf(
+        eased,
+        fadeInUs: 0,
+        fadeOutUs: 0,
+        durationUs: hourUs,
+        fps: 30,
+      );
+      expect(spec.volumeSamples.length, lessThanOrEqualTo(3600 * 20 + 2));
+      final mid = spec.volumeSamples.firstWhere((s) => s.timeUs >= hourUs ~/ 2);
+      expect(mid.gain, closeTo(eased.valueAt(mid.timeUs, lerpDouble), 1e-9));
+    });
+
     test('maps mainTrack.muted, keyframed volume, fades, and audio tracks', () {
       final p = project(mainSeconds: [4]).copyWith(
         mainTrack: project(mainSeconds: [4]).mainTrack.copyWith(
@@ -300,6 +333,8 @@ void main() {
         // Advance through 3-2-1 countdown.
         await tester.pump(const Duration(seconds: 3));
         await tester.pump(const Duration(milliseconds: 150));
+        env.engine.emitPosition(100000);
+        await tester.pump(const Duration(milliseconds: 100));
         expect(env.engine.previewMuted, isTrue);
         expect(env.voiceRecorder.isRecording, isTrue);
         expect(find.byKey(const ValueKey('voiceoverLivePill')), findsOneWidget);
@@ -313,6 +348,94 @@ void main() {
           env.engine.specs.last.audioTracks.length,
           greaterThanOrEqualTo(2),
         );
+      },
+    );
+
+    testWidgets(
+      'voiceover records once playback moves, keeps its panel, cancels clean',
+      (tester) async {
+        final base = project(mainSeconds: [4]);
+        final p = base.copyWith(
+          audioTracks: [
+            AudioTrack(
+              id: 'at0',
+              items: [
+                PlacedAudioClip(
+                  startUs: 0,
+                  clip: AudioClip.fromMedia(
+                    id: 'a0',
+                    media: audio(seconds: 3, displayName: 'Song'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+        final env = TestEnv(projects: [p]);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: env.overrides,
+            child: MaterialApp(
+              theme: AppTheme.dark(),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: ProjectScreen(projectId: p.id),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        bool started() =>
+            env.voiceRecorder.calls.any((c) => c.startsWith('start:'));
+
+        // Take 1: after the countdown the preview plays muted, but the mic
+        // waits for the playhead to move.
+        await tester.tap(find.text('Voice'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(VoiceoverPanel.recordButtonKey));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(env.engine.previewMuted, isTrue);
+        expect(started(), isFalse);
+
+        // Selecting a clip mid-take keeps the Voiceover panel open.
+        ProviderScope.containerOf(tester.element(find.byType(ProjectScreen)))
+            .read(timelineSelectionControllerProvider(p.id).notifier)
+            .select(const AudioSelection(trackId: 'at0', clipId: 'a0'));
+        await tester.pump();
+        expect(find.byType(VoiceoverPanel), findsOneWidget);
+
+        // Back cancels before the recorder started: the preview is unmuted.
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(seconds: 3));
+        expect(env.engine.previewMuted, isFalse);
+        expect(started(), isFalse);
+
+        // Take 2: recording starts when the playhead moves, at the playhead,
+        // in a folder outside the project's own.
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Voice'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(VoiceoverPanel.recordButtonKey));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(started(), isFalse);
+        env.engine.emitPosition(250000);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(env.voiceRecorder.isRecording, isTrue);
+        final path = env.voiceRecorder.lastOutputPath!;
+        expect(path, contains('/voiceovers/'));
+        expect(path, isNot(contains('/projects/')));
+
+        await tester.tap(find.byKey(VoiceoverPanel.recordButtonKey));
+        await tester.pumpAndSettle();
+        expect(env.engine.previewMuted, isFalse);
+        final voice = env.engine.specs.last.audioTracks
+            .expand((t) => t.clips)
+            .singleWhere((c) => c.uri.contains('voiceovers'));
+        expect(voice.startUs, 250000);
       },
     );
   });

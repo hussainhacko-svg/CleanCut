@@ -102,4 +102,19 @@ class AudioEnvelopeTest {
         assertEquals(LaneSegment.Gap(0L, 2_000_000L), segs[0])
         assertEquals(LaneSegment.Clip(0, 2_000_000L, 7_000_000L), segs[1])
     }
+
+    @Test
+    fun `float samples above full scale pass through unless boosted`() {
+        val scale = AudioEnvelopeProcessor::scaleFloatSample
+        // 100% and cuts never clip, even above 1.0.
+        assertEquals(1.2f, scale(1.2f, 1f), 1e-6f)
+        assertEquals(-0.6f, scale(-1.2f, 0.5f), 1e-6f)
+        // A boost saturates at full scale...
+        assertEquals(1f, scale(0.8f, 2f), 1e-6f)
+        assertEquals(-1f, scale(-0.8f, 2f), 1e-6f)
+        assertEquals(0.6f, scale(0.3f, 2f), 1e-6f)
+        // ...but never below the sample's own level.
+        assertEquals(1.2f, scale(1.2f, 1.5f), 1e-6f)
+    }
 }
+

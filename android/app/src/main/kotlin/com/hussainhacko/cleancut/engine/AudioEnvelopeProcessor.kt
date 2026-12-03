@@ -7,6 +7,7 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import java.nio.ByteBuffer
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -74,8 +75,7 @@ class AudioEnvelopeProcessor(
             val gain = env.gainAt(timeUs, clipDurationUs, inCross, outCross)
             if (isFloat) {
                 for (c in 0 until channels) {
-                    val sample = (inputBuffer.float * gain).coerceIn(-1f, 1f)
-                    output.putFloat(sample)
+                    output.putFloat(scaleFloatSample(inputBuffer.float, gain))
                 }
             } else {
                 for (c in 0 until channels) {
@@ -87,5 +87,19 @@ class AudioEnvelopeProcessor(
             readFrames++
         }
         output.flip()
+    }
+
+    companion object {
+        /**
+         * [sample] scaled by [gain]. Only a boost is limited, and never below
+         * the sample's own level: float PCM may legitimately exceed 1.0, and
+         * a clip at 100% must pass through untouched.
+         */
+        fun scaleFloatSample(sample: Float, gain: Float): Float {
+            val out = sample * gain
+            if (gain <= 1f) return out
+            val limit = maxOf(1f, abs(sample))
+            return out.coerceIn(-limit, limit)
+        }
     }
 }

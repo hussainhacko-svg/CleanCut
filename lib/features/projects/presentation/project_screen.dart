@@ -852,7 +852,8 @@ class _Editor extends ConsumerWidget {
         clipStartUs: clipStartUs,
         clipDurationUs: clip.durationUs,
         hasAudio: clip.media.kind == MediaKind.video,
-        canExtract: clip.media.kind == MediaKind.video,
+        // Curved audio would drift from its video (constant-speed audio).
+        canExtract: canExtractAudio(project, clip.id),
         volume: clip.volume,
         muted: clip.muted,
         fadeInUs: clip.fadeInUs,

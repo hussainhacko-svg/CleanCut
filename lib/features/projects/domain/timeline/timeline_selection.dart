@@ -11,9 +11,9 @@ sealed class TimelineSelection {
   static const TimelineSelection none = NoSelection();
 
   /// This selection if its item still exists in [project], else [none]
-  /// (e.g. after the item was deleted or an undo removed it). An overlay
-  /// selection follows its clip onto another overlay lane (a lane move, its
-  /// undo, or a speed change that bumped the clip).
+  /// (e.g. after the item was deleted or an undo removed it). An overlay,
+  /// text or audio selection follows its clip onto another lane of its kind
+  /// (a lane move, its undo, or a speed change that bumped the clip).
   TimelineSelection validIn(Project project) => switch (this) {
     NoSelection() => this,
     MainClipSelection(:final clipId) =>
@@ -40,12 +40,13 @@ sealed class TimelineSelection {
       final track when track.id == trackId => this,
       final track => TextClipSelection(trackId: track.id, clipId: clipId),
     },
-    AudioSelection(:final trackId, :final clipId) =>
-      project.audioTracks.any(
-            (t) => t.id == trackId && t.items.any((i) => i.clip.id == clipId),
-          )
-          ? this
-          : none,
+    AudioSelection(:final trackId, :final clipId) => switch (project.audioTracks
+        .where((t) => t.items.any((i) => i.clip.id == clipId))
+        .firstOrNull) {
+      null => none,
+      final track when track.id == trackId => this,
+      final track => AudioSelection(trackId: track.id, clipId: clipId),
+    },
   };
 }
 

@@ -92,12 +92,19 @@ final class ExtractAudioCommand extends EditCommand {
     if (clip.media.kind != MediaKind.video) {
       throw const InvalidEditException('Only video clips have audio');
     }
+    if (clip.speedCurve != null) {
+      // Audio clips play at one constant speed, so curved audio would drift
+      // out of sync with its video.
+      throw const InvalidEditException(
+        'Audio cannot be extracted from a speed-curved clip',
+      );
+    }
     final audioClip = AudioClip(
       id: newId(),
       media: clip.media,
       sourceInUs: clip.sourceInUs,
       sourceOutUs: clip.sourceOutUs,
-      speed: clip.averageSpeed.clamp(SpeedLimits.min, SpeedLimits.max),
+      speed: clip.speed,
       keepPitch: clip.keepPitch,
       volume: clip.volume,
       fadeInUs: clip.fadeInUs,
@@ -116,6 +123,15 @@ final class ExtractAudioCommand extends EditCommand {
     );
     return mutedProject.copyWith(audioTracks: audioTracks);
   }
+}
+
+/// Whether [ExtractAudioCommand] can extract audio from clip [clipId]: a
+/// video clip without a speed curve.
+bool canExtractAudio(Project project, String clipId) {
+  final clip = locateClip(project, clipId)?.clip;
+  return clip != null &&
+      clip.media.kind == MediaKind.video &&
+      clip.speedCurve == null;
 }
 
 /// Trims audio clip [clipId] to `[sourceInUs, sourceOutUs)` starting at
@@ -420,13 +436,19 @@ final class SplitAudioClipCommand extends EditCommand {
       volume: clipKeyframes(clip.volume, offset, lerpDouble),
       fadeOutUs: 0,
     );
-    final second = clip.copyWith(
+    var second = clip.copyWith(
       id: newId(),
       sourceInUs: cut,
       volume: shiftKeyframes(clip.volume, -offset, lerpDouble),
       fadeInUs: 0,
     );
     final firstPlaced = PlacedAudioClip(startUs: loc.startUs, clip: first);
+    // Both halves round their timeline length separately, so together they
+    // can be a microsecond longer than the original and overlap the next clip
+    // on the lane. Shave the excess off the second half's source end.
+    while (firstPlaced.range.endUs + second.durationUs > loc.endUs) {
+      second = second.copyWith(sourceOutUs: second.sourceOutUs - 1);
+    }
     final secondPlaced = PlacedAudioClip(
       startUs: firstPlaced.range.endUs,
       clip: second,

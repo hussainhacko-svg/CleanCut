@@ -5,8 +5,10 @@ import 'package:cleancut/features/projects/domain/history/history.dart';
 import 'package:cleancut/features/projects/domain/model/animatable.dart';
 import 'package:cleancut/features/projects/domain/model/clip.dart';
 import 'package:cleancut/features/projects/domain/model/keyframe.dart';
+import 'package:cleancut/features/projects/domain/model/speed_curve.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
 import 'package:cleancut/features/projects/domain/timeline/audio_lookup.dart';
+import 'package:cleancut/features/projects/domain/timeline/timeline_selection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixtures.dart';
@@ -307,6 +309,93 @@ void main() {
       expect(
         split.mainTrack.clips[1].volume.valueAt(0, lerpDouble),
         closeTo(1.0, 1e-6),
+      );
+    });
+
+    test('SplitAudioClipCommand never grows the clip past its neighbour', () {
+      for (final speed in [0.4, 0.3, 0.7, 1.5, 3.0, 7.0]) {
+        final base = AddAudioClipsCommand(
+          [audio(seconds: 2)],
+          atUs: 0,
+          newId: sequentialIds('a'),
+        ).apply(project(mainSeconds: [1]));
+        final id = base.audioTracks.single.items.single.clip.id;
+        final slowed = SetAudioSpeedCommand(
+          id,
+          speed: speed,
+          keepPitch: true,
+        ).apply(base);
+        // The copy sits exactly at the original's end on the same lane.
+        final duped = DuplicateAudioClipCommand(
+          id,
+          newId: sequentialIds('d'),
+        ).apply(slowed);
+        expect(duped.audioTracks, hasLength(1));
+        final loc = locateAudioClip(duped, id)!;
+        final dur = loc.clip.durationUs;
+        // Both edges: near the left one and up to the right one.
+        for (final offset in [
+          for (var o = 100000; o < 103000; o++) o,
+          for (var o = dur - 103000; o <= dur - 100000; o++) o,
+        ]) {
+          final split = SplitAudioClipCommand(
+            id,
+            timeUs: offset,
+            newId: () => 'b',
+          ).apply(duped);
+          final items = split.audioTracks.single.items;
+          expect(items[0].range.endUs, items[1].startUs);
+          expect(
+            items[1].range.endUs,
+            lessThanOrEqualTo(loc.endUs),
+            reason: 'speed $speed offset $offset',
+          );
+          expect(split.validate(), isEmpty);
+        }
+      }
+    });
+
+    test('an audio selection follows its clip onto another lane', () {
+      final base = AddAudioClipsCommand(
+        [audio(seconds: 2)],
+        atUs: 0,
+        newId: sequentialIds('a'),
+      ).apply(project(mainSeconds: [6]));
+      final track = base.audioTracks.single;
+      final clipId = track.items.single.clip.id;
+      final selection = AudioSelection(trackId: track.id, clipId: clipId);
+      final moved = MoveAudioClipCommand(
+        clipId,
+        startUs: 0,
+        trackIndex: -1,
+        newTrackId: () => 'top',
+      ).apply(base);
+      expect(
+        selection.validIn(moved),
+        AudioSelection(trackId: 'top', clipId: clipId),
+      );
+      expect(
+        selection.validIn(DeleteAudioClipCommand(clipId).apply(base)),
+        TimelineSelection.none,
+      );
+    });
+
+    test('ExtractAudioCommand rejects clips with a speed curve', () {
+      final base = project(mainSeconds: [4]);
+      final curved = base.mainTrack.clips.single.copyWith(
+        speedCurve: SpeedCurvePreset.hero.curve,
+      );
+      final prepared = base.copyWith(
+        mainTrack: base.mainTrack.copyWith(clips: [curved]),
+      );
+      expect(canExtractAudio(prepared, curved.id), isFalse);
+      expect(canExtractAudio(base, curved.id), isTrue);
+      expect(
+        () => ExtractAudioCommand(
+          curved.id,
+          newId: sequentialIds('x'),
+        ).apply(prepared),
+        throwsA(isA<InvalidEditException>()),
       );
     });
   });

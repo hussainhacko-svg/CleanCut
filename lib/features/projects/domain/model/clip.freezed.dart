@@ -324,7 +324,7 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 @JsonSerializable()
 
 class _Clip extends Clip {
-  const _Clip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.speedCurve, this.keepPitch = true, this.transform = const ClipTransform(), this.fitMode = FitMode.fit, this.crop = CropRect.full, this.border = const ClipBorder(), this.filter, this.adjustments = ClipAdjustments.none, @AnimatableDoubleConverter() this.blur = const Animatable<double>.constant(0), this.mask, this.animation = ClipAnimation.none, @AnimatableDoubleConverter() this.volume = const Animatable<double>.constant(1.0), this.fadeInUs = 0, this.fadeOutUs = 0, this.muted = false}): super._();
+  const _Clip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.speedCurve, this.keepPitch = true, this.transform = const ClipTransform(), this.fitMode = FitMode.fit, this.crop = CropRect.full, this.border = const ClipBorder(), this.filter, this.adjustments = ClipAdjustments.none, @AnimatableDoubleConverter() this.blur = const Animatable<double>.constant(0), this.mask, this.animation = ClipAnimation.none, @AnimatableDoubleConverter() this.volume = const Animatable<double>.constant(1), this.fadeInUs = 0, this.fadeOutUs = 0, this.muted = false}): super._();
   factory _Clip.fromJson(Map<String, dynamic> json) => _$ClipFromJson(json);
 
 @override final  String id;
@@ -740,7 +740,7 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 @JsonSerializable()
 
 class _AudioClip extends AudioClip {
-  const _AudioClip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.keepPitch = true, @AnimatableDoubleConverter() this.volume = const Animatable<double>.constant(1.0), this.fadeInUs = 0, this.fadeOutUs = 0, this.muted = false}): super._();
+  const _AudioClip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.keepPitch = true, @AnimatableDoubleConverter() this.volume = const Animatable<double>.constant(1), this.fadeInUs = 0, this.fadeOutUs = 0, this.muted = false}): super._();
   factory _AudioClip.fromJson(Map<String, dynamic> json) => _$AudioClipFromJson(json);
 
 @override final  String id;

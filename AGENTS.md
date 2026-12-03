@@ -302,7 +302,7 @@ docs/PLAN.md, docs/DESIGN.md
 | 8A — core text, basic style & Arabic fonts | done | `main` (PR #21) |
 | 8B — advanced text style & saved presets | done | `main` (PR #23) |
 | 8C — text motion (In / Out / Loop, reveals) | done | `main` (PR #24) |
-| 9 — audio (import, extract, mixing, voiceover) | ready for review | `feat/phase-9-audio` |
+| 9 — audio (import, extract, mixing, voiceover) | PR open | `feat/phase-9-audio` |
 
 **Phase 9 handoff (Gemini, 2026-12-03, on `feat/phase-9-audio`, uncommitted):**
 owner chose a single PR for all of Phase 9, both zero-copy extract paths
@@ -339,8 +339,19 @@ existing project, SAF WAV import + decoded waveform, multi-sequence playback,
 Volume panel (audio & video), zero-copy Extract audio, real `RECORD_AUDIO`
 permission prompt, 3-2-1 countdown, live voiceover `.m4a` recording with
 growing timeline pill extending duration, reload persistence, and zero engine
-errors in logcat. Commit as `feat(audio)!:` with the v10→v11 migration in the
-body after review.
+errors in logcat. Claude review fixes (separate `fix(audio)` commit):
+voiceovers stored in `<docs>/voiceovers/` (not the project folder, so
+delete/restore and duplicate keep them — orphaned takes are never cleaned
+up yet); audio split shaves the 1 µs rounding excess off the second half so
+it can't overlap the next clip; `AudioSelection` and open panels follow a
+clip onto another lane; Voiceover panel stays open while busy; the mic
+starts once the playhead moves and the take goes at that playhead; the
+preview is unmuted after any cancel/failure; Extract is blocked on
+speed-curved clips; timeline watches only phase/start/elapsed; float PCM is
+limited only when boosted; eased volume segments sampled at ≤ 20 Hz, linear
+ones by keyframes only. The fixes are not emulator-verified yet (voiceover
+timing especially). Overlay split has the same 1 µs rounding pattern
+(pre-existing, unfixed).
 
 **Phase 8C handoff (Claude, 2026-12-03, on `feat/phase-8c-text-motion`,
 uncommitted):** owner chose CapCut-style presets, character reveals in 8C,

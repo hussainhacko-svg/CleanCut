@@ -1542,7 +1542,17 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
     final selection = ref.watch(
       timelineSelectionControllerProvider(widget.projectId),
     );
-    final voiceover = ref.watch(voiceoverControllerProvider(widget.projectId));
+    // Only what the live recording pill needs: the 20 Hz mic meter must not
+    // rebuild the timeline.
+    final (voPhase, voStartUs, voElapsedUs) = ref.watch(
+      voiceoverControllerProvider(widget.projectId)
+          .select((s) => (s.phase, s.startUs, s.elapsedUs)),
+    );
+    final voiceover = VoiceoverState(
+      phase: voPhase,
+      startUs: voStartUs,
+      elapsedUs: voElapsedUs,
+    );
 
     // Follow playback (and seeks from elsewhere) without rebuilding.
     ref

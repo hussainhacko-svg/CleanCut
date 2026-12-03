@@ -233,7 +233,9 @@ abstract class _$TimelineSelectionController
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// boundary opens [ToolPanelKind.transition]; a panel stays open when its
+/// clip only changes lanes, the Voiceover panel stays open while a take is
+/// counting down or recording, the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
 /// it follows the tapped clip), the Volume panel follows taps between
 /// video/audio clips, and the Text style and Text animation panels follow taps
@@ -243,7 +245,9 @@ abstract class _$TimelineSelectionController
 final openToolPanelProvider = OpenToolPanelFamily._();
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// boundary opens [ToolPanelKind.transition]; a panel stays open when its
+/// clip only changes lanes, the Voiceover panel stays open while a take is
+/// counting down or recording, the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
 /// it follows the tapped clip), the Volume panel follows taps between
 /// video/audio clips, and the Text style and Text animation panels follow taps
@@ -251,7 +255,9 @@ final openToolPanelProvider = OpenToolPanelFamily._();
 final class OpenToolPanelProvider
     extends $NotifierProvider<OpenToolPanel, ToolPanelKind?> {
   /// The tool panel open in a project's editor, if any. Selecting a transition
-  /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+  /// boundary opens [ToolPanelKind.transition]; a panel stays open when its
+  /// clip only changes lanes, the Voiceover panel stays open while a take is
+  /// counting down or recording, the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
   /// it follows the tapped clip), the Volume panel follows taps between
   /// video/audio clips, and the Text style and Text animation panels follow taps
@@ -300,10 +306,12 @@ final class OpenToolPanelProvider
   }
 }
 
-String _$openToolPanelHash() => r'1df8a97158e21593f343d234a2e3aa20ef0496e6';
+String _$openToolPanelHash() => r'1d9ac84a9f1c84ee6aa3ddc5826e81db4ec11541';
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// boundary opens [ToolPanelKind.transition]; a panel stays open when its
+/// clip only changes lanes, the Voiceover panel stays open while a take is
+/// counting down or recording, the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
 /// it follows the tapped clip), the Volume panel follows taps between
 /// video/audio clips, and the Text style and Text animation panels follow taps
@@ -328,7 +336,9 @@ final class OpenToolPanelFamily extends $Family
       );
 
   /// The tool panel open in a project's editor, if any. Selecting a transition
-  /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+  /// boundary opens [ToolPanelKind.transition]; a panel stays open when its
+  /// clip only changes lanes, the Voiceover panel stays open while a take is
+  /// counting down or recording, the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
   /// it follows the tapped clip), the Volume panel follows taps between
   /// video/audio clips, and the Text style and Text animation panels follow taps
@@ -342,7 +352,9 @@ final class OpenToolPanelFamily extends $Family
 }
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
-/// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
+/// boundary opens [ToolPanelKind.transition]; a panel stays open when its
+/// clip only changes lanes, the Voiceover panel stays open while a take is
+/// counting down or recording, the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
 /// it follows the tapped clip), the Volume panel follows taps between
 /// video/audio clips, and the Text style and Text animation panels follow taps
@@ -834,7 +846,7 @@ final class VoiceoverControllerProvider
 }
 
 String _$voiceoverControllerHash() =>
-    r'984e39e16ffc3ae461145e4018621b5629cfd596';
+    r'6eb09c48879c259f0b0f010840234cc7dd146fa3';
 
 /// Drives voiceover permission, 3-2-1 countdown, muted preview playback,
 /// live mic amplitude metering, and undoable clip insertion (Phase 9).
