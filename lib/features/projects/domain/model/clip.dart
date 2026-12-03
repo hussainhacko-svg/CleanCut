@@ -24,6 +24,43 @@ abstract final class SpeedLimits {
   static bool contains(double speed) => speed >= min && speed <= max;
 }
 
+/// Allowed linear audio gain range (0%–200%, CapCut-style boost) and fade cap.
+abstract final class VolumeLimits {
+  /// Silence (0%).
+  static const double min = 0;
+
+  /// Unity gain (100%).
+  static const double defaultValue = 1;
+
+  /// Maximum boost (200% ≈ +6 dB).
+  static const double max = 2;
+
+  /// Maximum selectable fade-in or fade-out length (5 s).
+  static const int maxFadeUs = 5 * Micros.perSecond;
+
+  /// Whether [volume] is finite and inside `[min, max]`.
+  static bool contains(double volume) =>
+      volume.isFinite && volume >= min && volume <= max;
+
+  /// Clamps and scales [fadeInUs] and [fadeOutUs] proportionally so their sum
+  /// never exceeds [durationUs].
+  static (int fadeInUs, int fadeOutUs) effectiveFades(
+    int fadeInUs,
+    int fadeOutUs,
+    int durationUs,
+  ) {
+    if (durationUs <= 0) return (0, 0);
+    final rawIn = fadeInUs < 0 ? 0 : fadeInUs;
+    final rawOut = fadeOutUs < 0 ? 0 : fadeOutUs;
+    final total = rawIn + rawOut;
+    if (total <= durationUs) return (rawIn, rawOut);
+    final scale = durationUs / total;
+    final effIn = (rawIn * scale).round().clamp(0, durationUs);
+    final effOut = (durationUs - effIn).clamp(0, durationUs);
+    return (effIn, effOut);
+  }
+}
+
 /// Default length of a still image placed on the timeline.
 const int defaultImageDurationUs = 3 * Micros.perSecond;
 
@@ -54,7 +91,11 @@ abstract class Clip with _$Clip {
     Animatable<double> blur,
     ClipMask? mask,
     @Default(ClipAnimation.none) ClipAnimation animation,
-    @Default(1.0) double volume,
+    @AnimatableDoubleConverter()
+    @Default(Animatable<double>.constant(1))
+    Animatable<double> volume,
+    @Default(0) int fadeInUs,
+    @Default(0) int fadeOutUs,
     @Default(false) bool muted,
   }) = _Clip;
 
@@ -121,12 +162,23 @@ abstract class Clip with _$Clip {
           .round(),
   };
 
+  /// Effective fade-in length in microseconds, scaled down proportionally if
+  /// `fadeInUs + fadeOutUs > durationUs`.
+  int get effectiveFadeInUs =>
+      VolumeLimits.effectiveFades(fadeInUs, fadeOutUs, durationUs).$1;
+
+  /// Effective fade-out length in microseconds, scaled down proportionally if
+  /// `fadeInUs + fadeOutUs > durationUs`.
+  int get effectiveFadeOutUs =>
+      VolumeLimits.effectiveFades(fadeInUs, fadeOutUs, durationUs).$2;
+
   /// Sorted, distinct times of every keyframe on this clip (transform, blur,
-  /// and mask), for timeline markers.
+  /// mask, and volume), for timeline markers.
   List<int> get keyframeTimes => {
     ...transform.keyframeTimes,
     ...blur.keyframeTimes,
     ...?mask?.keyframeTimes,
+    ...volume.keyframeTimes,
   }.toList()..sort();
 
   /// Broken invariants, empty when the clip is valid.
@@ -154,7 +206,9 @@ abstract class Clip with _$Clip {
     ],
     for (final problem in transform.validate()) 'transform: $problem',
     for (final problem in animation.validate()) 'animation: $problem',
-    if (volume < 0) 'volume < 0',
+    if (volume.allValues.any((v) => !VolumeLimits.contains(v)))
+      'volume out of range',
+    if (fadeInUs < 0 || fadeOutUs < 0) 'negative fade',
     if (media.kind == MediaKind.audio) 'audio media in a visual clip',
   ];
 }
@@ -169,12 +223,30 @@ abstract class AudioClip with _$AudioClip {
     required int sourceInUs,
     required int sourceOutUs,
     @Default(1.0) double speed,
-    @Default(1.0) double volume,
+    @Default(true) bool keepPitch,
+    @AnimatableDoubleConverter()
+    @Default(Animatable<double>.constant(1))
+    Animatable<double> volume,
     @Default(0) int fadeInUs,
     @Default(0) int fadeOutUs,
+    @Default(false) bool muted,
   }) = _AudioClip;
 
   const new _();
+
+  /// Creates an audio clip covering all of [media] (audio or video).
+  ///
+  /// Throws an [ArgumentError] for images or a missing/non-positive duration.
+  factory fromMedia({required String id, required MediaRef media}) {
+    if (media.kind == MediaKind.image) {
+      throw ArgumentError.value(media.kind, 'media', 'image has no audio');
+    }
+    final length = media.durationUs;
+    if (length == null || length <= 0) {
+      throw ArgumentError.value(length, 'duration', 'must be > 0');
+    }
+    return AudioClip(id: id, media: media, sourceInUs: 0, sourceOutUs: length);
+  }
 
   /// Parses an audio clip from JSON.
   factory fromJson(Map<String, dynamic> json) => _$AudioClipFromJson(json);
@@ -185,6 +257,27 @@ abstract class AudioClip with _$AudioClip {
   /// Length on the timeline, after [speed].
   int get durationUs => Micros.scaledBySpeed(sourceDurationUs, speed);
 
+  /// Source offset (from [sourceInUs]) played [timelineOffsetUs] into the clip.
+  int sourceOffsetAt(int timelineOffsetUs) =>
+      (timelineOffsetUs * speed).round();
+
+  /// Timeline offset (into the clip) at which [sourceOffsetUs] plays.
+  int timelineOffsetOf(int sourceOffsetUs) =>
+      Micros.scaledBySpeed(sourceOffsetUs, speed);
+
+  /// Effective fade-in length in microseconds, scaled proportionally if
+  /// `fadeInUs + fadeOutUs > durationUs`.
+  int get effectiveFadeInUs =>
+      VolumeLimits.effectiveFades(fadeInUs, fadeOutUs, durationUs).$1;
+
+  /// Effective fade-out length in microseconds, scaled proportionally if
+  /// `fadeInUs + fadeOutUs > durationUs`.
+  int get effectiveFadeOutUs =>
+      VolumeLimits.effectiveFades(fadeInUs, fadeOutUs, durationUs).$2;
+
+  /// Sorted, distinct times of every volume keyframe on this audio clip.
+  List<int> get keyframeTimes => [...volume.keyframeTimes]..sort();
+
   /// Broken invariants, empty when the clip is valid.
   List<String> validate() => [
     if (sourceInUs < 0) 'sourceInUs < 0',
@@ -193,13 +286,8 @@ abstract class AudioClip with _$AudioClip {
       'sourceOutUs beyond media duration',
     if (media.kind == MediaKind.image) 'image media in an audio clip',
     if (!SpeedLimits.contains(speed)) 'speed out of range',
-    if (volume < 0) 'volume < 0',
+    if (volume.allValues.any((v) => !VolumeLimits.contains(v)))
+      'volume out of range',
     if (fadeInUs < 0 || fadeOutUs < 0) 'negative fade',
-    // Only measure the clip when its length and speed are valid;
-    // scaledBySpeed throws on a speed <= 0.
-    if (sourceOutUs > sourceInUs &&
-        SpeedLimits.contains(speed) &&
-        fadeInUs + fadeOutUs > Micros.scaledBySpeed(sourceDurationUs, speed))
-      'fades longer than clip',
   ];
 }

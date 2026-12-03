@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cleancut/engine/media_engine.dart';
+import 'package:cleancut/engine/voice_recorder.dart';
 import 'package:cleancut/features/projects/data/composition_mapper.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,14 @@ MediaEngine mediaEngine(Ref ref) {
   final engine = PlatformMediaEngine();
   ref.onDispose(engine.dispose);
   return engine;
+}
+
+/// The app's native voiceover recorder (one per app).
+@Riverpod(keepAlive: true)
+VoiceRecorder voiceRecorder(Ref ref) {
+  final recorder = PlatformVoiceRecorder();
+  ref.onDispose(recorder.dispose);
+  return recorder;
 }
 
 /// Low-frequency preview state; the position lives in
@@ -219,6 +228,12 @@ class Playback extends _$Playback {
   Future<void> pause() async {
     _cancelRange();
     if (await _ready()) await _engine.pause();
+  }
+
+  /// Temporarily mutes or unmutes preview audio output (used while recording
+  /// voiceover so speakers do not bleed into the microphone).
+  Future<void> setPreviewMuted({required bool muted}) async {
+    if (await _ready()) await _engine.setPreviewMuted(muted: muted);
   }
 
   /// [positionUs] capped at the edit's length: Media3 keeps advancing its

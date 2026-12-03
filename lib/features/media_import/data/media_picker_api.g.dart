@@ -98,7 +98,7 @@ int _deepHash(Object? value) {
 }
 
 /// Kind of a picked file.
-enum PickedMediaKind { video, image }
+enum PickedMediaKind { video, image, audio }
 
 /// A file chosen in the system picker. Read permission is persisted.
 class PickedMedia {
@@ -268,6 +268,50 @@ class MediaPickerHostApi {
   Future<PickedMedia?> pickImage() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.cleancut.MediaPickerHostApi.pickImage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as PickedMedia?;
+  }
+
+  /// Opens the system document picker for audio files (persisting read access).
+  ///
+  /// Returns the picked audio files in selection order; empty when cancelled.
+  Future<List<PickedMedia>> pickAudio({required bool allowMultiple}) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cleancut.MediaPickerHostApi.pickAudio$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[allowMultiple],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<PickedMedia>();
+  }
+
+  /// Opens the system photo picker for a single video (e.g. extract audio).
+  ///
+  /// Returns the picked video, or null when cancelled or unreadable.
+  Future<PickedMedia?> pickVideo() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cleancut.MediaPickerHostApi.pickVideo$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,

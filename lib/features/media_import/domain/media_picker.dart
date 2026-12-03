@@ -13,4 +13,16 @@ abstract interface class MediaPicker {
   /// Returns the chosen image with persisted read access, or `null` when the
   /// user cancels.
   Future<MediaRef?> pickImage();
+
+  /// Opens the system document picker for audio files.
+  ///
+  /// Returns the chosen audio files in selection order, or an empty list when
+  /// the user cancels. Read access to each URI is persisted.
+  Future<List<MediaRef>> pickAudio({bool allowMultiple = true});
+
+  /// Opens the picker for a single video (e.g. to extract its audio).
+  ///
+  /// Returns the chosen video with persisted read access, or `null` when the
+  /// user cancels.
+  Future<MediaRef?> pickVideo();
 }

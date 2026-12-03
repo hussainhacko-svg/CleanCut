@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Clip {
 
- String get id; MediaRef get media; int get sourceInUs; int get sourceOutUs; double get speed; SpeedCurve? get speedCurve; bool get keepPitch; ClipTransform get transform; FitMode get fitMode; CropRect get crop; ClipBorder get border; ClipFilter? get filter; ClipAdjustments get adjustments;@AnimatableDoubleConverter() Animatable<double> get blur; ClipMask? get mask; ClipAnimation get animation; double get volume; bool get muted;
+ String get id; MediaRef get media; int get sourceInUs; int get sourceOutUs; double get speed; SpeedCurve? get speedCurve; bool get keepPitch; ClipTransform get transform; FitMode get fitMode; CropRect get crop; ClipBorder get border; ClipFilter? get filter; ClipAdjustments get adjustments;@AnimatableDoubleConverter() Animatable<double> get blur; ClipMask? get mask; ClipAnimation get animation;@AnimatableDoubleConverter() Animatable<double> get volume; int get fadeInUs; int get fadeOutUs; bool get muted;
 /// Create a copy of Clip
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $ClipCopyWith<Clip> get copyWith => _$ClipCopyWithImpl<Clip>(this as Clip, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as Clip;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Clip&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.media, _this.media) || other.media == _this.media)&&(identical(other.sourceInUs, _this.sourceInUs) || other.sourceInUs == _this.sourceInUs)&&(identical(other.sourceOutUs, _this.sourceOutUs) || other.sourceOutUs == _this.sourceOutUs)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.speedCurve, _this.speedCurve) || other.speedCurve == _this.speedCurve)&&(identical(other.keepPitch, _this.keepPitch) || other.keepPitch == _this.keepPitch)&&(identical(other.transform, _this.transform) || other.transform == _this.transform)&&(identical(other.fitMode, _this.fitMode) || other.fitMode == _this.fitMode)&&(identical(other.crop, _this.crop) || other.crop == _this.crop)&&(identical(other.border, _this.border) || other.border == _this.border)&&(identical(other.filter, _this.filter) || other.filter == _this.filter)&&(identical(other.adjustments, _this.adjustments) || other.adjustments == _this.adjustments)&&(identical(other.blur, _this.blur) || other.blur == _this.blur)&&(identical(other.mask, _this.mask) || other.mask == _this.mask)&&(identical(other.animation, _this.animation) || other.animation == _this.animation)&&(identical(other.volume, _this.volume) || other.volume == _this.volume)&&(identical(other.muted, _this.muted) || other.muted == _this.muted));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Clip&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.media, _this.media) || other.media == _this.media)&&(identical(other.sourceInUs, _this.sourceInUs) || other.sourceInUs == _this.sourceInUs)&&(identical(other.sourceOutUs, _this.sourceOutUs) || other.sourceOutUs == _this.sourceOutUs)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.speedCurve, _this.speedCurve) || other.speedCurve == _this.speedCurve)&&(identical(other.keepPitch, _this.keepPitch) || other.keepPitch == _this.keepPitch)&&(identical(other.transform, _this.transform) || other.transform == _this.transform)&&(identical(other.fitMode, _this.fitMode) || other.fitMode == _this.fitMode)&&(identical(other.crop, _this.crop) || other.crop == _this.crop)&&(identical(other.border, _this.border) || other.border == _this.border)&&(identical(other.filter, _this.filter) || other.filter == _this.filter)&&(identical(other.adjustments, _this.adjustments) || other.adjustments == _this.adjustments)&&(identical(other.blur, _this.blur) || other.blur == _this.blur)&&(identical(other.mask, _this.mask) || other.mask == _this.mask)&&(identical(other.animation, _this.animation) || other.animation == _this.animation)&&(identical(other.volume, _this.volume) || other.volume == _this.volume)&&(identical(other.fadeInUs, _this.fadeInUs) || other.fadeInUs == _this.fadeInUs)&&(identical(other.fadeOutUs, _this.fadeOutUs) || other.fadeOutUs == _this.fadeOutUs)&&(identical(other.muted, _this.muted) || other.muted == _this.muted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Clip;
-  return Object.hash(runtimeType,_this.id,_this.media,_this.sourceInUs,_this.sourceOutUs,_this.speed,_this.speedCurve,_this.keepPitch,_this.transform,_this.fitMode,_this.crop,_this.border,_this.filter,_this.adjustments,_this.blur,_this.mask,_this.animation,_this.volume,_this.muted);
+  return Object.hashAll([runtimeType,_this.id,_this.media,_this.sourceInUs,_this.sourceOutUs,_this.speed,_this.speedCurve,_this.keepPitch,_this.transform,_this.fitMode,_this.crop,_this.border,_this.filter,_this.adjustments,_this.blur,_this.mask,_this.animation,_this.volume,_this.fadeInUs,_this.fadeOutUs,_this.muted]);
 }
 
 @override
 String toString() {
   final _this = this as Clip;
-  return 'Clip(id: ${_this.id}, media: ${_this.media}, sourceInUs: ${_this.sourceInUs}, sourceOutUs: ${_this.sourceOutUs}, speed: ${_this.speed}, speedCurve: ${_this.speedCurve}, keepPitch: ${_this.keepPitch}, transform: ${_this.transform}, fitMode: ${_this.fitMode}, crop: ${_this.crop}, border: ${_this.border}, filter: ${_this.filter}, adjustments: ${_this.adjustments}, blur: ${_this.blur}, mask: ${_this.mask}, animation: ${_this.animation}, volume: ${_this.volume}, muted: ${_this.muted})';
+  return 'Clip(id: ${_this.id}, media: ${_this.media}, sourceInUs: ${_this.sourceInUs}, sourceOutUs: ${_this.sourceOutUs}, speed: ${_this.speed}, speedCurve: ${_this.speedCurve}, keepPitch: ${_this.keepPitch}, transform: ${_this.transform}, fitMode: ${_this.fitMode}, crop: ${_this.crop}, border: ${_this.border}, filter: ${_this.filter}, adjustments: ${_this.adjustments}, blur: ${_this.blur}, mask: ${_this.mask}, animation: ${_this.animation}, volume: ${_this.volume}, fadeInUs: ${_this.fadeInUs}, fadeOutUs: ${_this.fadeOutUs}, muted: ${_this.muted})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $ClipCopyWith<$Res>  {
   factory $ClipCopyWith(Clip value, $Res Function(Clip) _then) = _$ClipCopyWithImpl;
 @useResult
 $Res call({
- String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, SpeedCurve? speedCurve, bool keepPitch, ClipTransform transform, FitMode fitMode, CropRect crop, ClipBorder border, ClipFilter? filter, ClipAdjustments adjustments,@AnimatableDoubleConverter() Animatable<double> blur, ClipMask? mask, ClipAnimation animation, double volume, bool muted
+ String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, SpeedCurve? speedCurve, bool keepPitch, ClipTransform transform, FitMode fitMode, CropRect crop, ClipBorder border, ClipFilter? filter, ClipAdjustments adjustments,@AnimatableDoubleConverter() Animatable<double> blur, ClipMask? mask, ClipAnimation animation,@AnimatableDoubleConverter() Animatable<double> volume, int fadeInUs, int fadeOutUs, bool muted
 });
 
 
@@ -71,7 +71,7 @@ class _$ClipCopyWithImpl<$Res>
 
 /// Create a copy of Clip
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? speedCurve = freezed,Object? keepPitch = null,Object? transform = null,Object? fitMode = null,Object? crop = null,Object? border = null,Object? filter = freezed,Object? adjustments = null,Object? blur = null,Object? mask = freezed,Object? animation = null,Object? volume = null,Object? muted = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? speedCurve = freezed,Object? keepPitch = null,Object? transform = null,Object? fitMode = null,Object? crop = null,Object? border = null,Object? filter = freezed,Object? adjustments = null,Object? blur = null,Object? mask = freezed,Object? animation = null,Object? volume = null,Object? fadeInUs = null,Object? fadeOutUs = null,Object? muted = null,}) {
   return _then(Clip(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,media: null == media ? _self.media : media // ignore: cast_nullable_to_non_nullable
@@ -90,7 +90,9 @@ as ClipAdjustments,blur: null == blur ? _self.blur : blur // ignore: cast_nullab
 as Animatable<double>,mask: freezed == mask ? _self.mask : mask // ignore: cast_nullable_to_non_nullable
 as ClipMask?,animation: null == animation ? _self.animation : animation // ignore: cast_nullable_to_non_nullable
 as ClipAnimation,volume: null == volume ? _self.volume : volume // ignore: cast_nullable_to_non_nullable
-as double,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
+as Animatable<double>,fadeInUs: null == fadeInUs ? _self.fadeInUs : fadeInUs // ignore: cast_nullable_to_non_nullable
+as int,fadeOutUs: null == fadeOutUs ? _self.fadeOutUs : fadeOutUs // ignore: cast_nullable_to_non_nullable
+as int,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -266,10 +268,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  SpeedCurve? speedCurve,  bool keepPitch,  ClipTransform transform,  FitMode fitMode,  CropRect crop,  ClipBorder border,  ClipFilter? filter,  ClipAdjustments adjustments, @AnimatableDoubleConverter()  Animatable<double> blur,  ClipMask? mask,  ClipAnimation animation,  double volume,  bool muted)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  SpeedCurve? speedCurve,  bool keepPitch,  ClipTransform transform,  FitMode fitMode,  CropRect crop,  ClipBorder border,  ClipFilter? filter,  ClipAdjustments adjustments, @AnimatableDoubleConverter()  Animatable<double> blur,  ClipMask? mask,  ClipAnimation animation, @AnimatableDoubleConverter()  Animatable<double> volume,  int fadeInUs,  int fadeOutUs,  bool muted)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Clip() when $default != null:
-return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.speedCurve,_that.keepPitch,_that.transform,_that.fitMode,_that.crop,_that.border,_that.filter,_that.adjustments,_that.blur,_that.mask,_that.animation,_that.volume,_that.muted);case _:
+return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.speedCurve,_that.keepPitch,_that.transform,_that.fitMode,_that.crop,_that.border,_that.filter,_that.adjustments,_that.blur,_that.mask,_that.animation,_that.volume,_that.fadeInUs,_that.fadeOutUs,_that.muted);case _:
   return orElse();
 
 }
@@ -287,10 +289,10 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  SpeedCurve? speedCurve,  bool keepPitch,  ClipTransform transform,  FitMode fitMode,  CropRect crop,  ClipBorder border,  ClipFilter? filter,  ClipAdjustments adjustments, @AnimatableDoubleConverter()  Animatable<double> blur,  ClipMask? mask,  ClipAnimation animation,  double volume,  bool muted)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  SpeedCurve? speedCurve,  bool keepPitch,  ClipTransform transform,  FitMode fitMode,  CropRect crop,  ClipBorder border,  ClipFilter? filter,  ClipAdjustments adjustments, @AnimatableDoubleConverter()  Animatable<double> blur,  ClipMask? mask,  ClipAnimation animation, @AnimatableDoubleConverter()  Animatable<double> volume,  int fadeInUs,  int fadeOutUs,  bool muted)  $default,) {final _that = this;
 switch (_that) {
 case _Clip():
-return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.speedCurve,_that.keepPitch,_that.transform,_that.fitMode,_that.crop,_that.border,_that.filter,_that.adjustments,_that.blur,_that.mask,_that.animation,_that.volume,_that.muted);case _:
+return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.speedCurve,_that.keepPitch,_that.transform,_that.fitMode,_that.crop,_that.border,_that.filter,_that.adjustments,_that.blur,_that.mask,_that.animation,_that.volume,_that.fadeInUs,_that.fadeOutUs,_that.muted);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -307,10 +309,10 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  SpeedCurve? speedCurve,  bool keepPitch,  ClipTransform transform,  FitMode fitMode,  CropRect crop,  ClipBorder border,  ClipFilter? filter,  ClipAdjustments adjustments, @AnimatableDoubleConverter()  Animatable<double> blur,  ClipMask? mask,  ClipAnimation animation,  double volume,  bool muted)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  SpeedCurve? speedCurve,  bool keepPitch,  ClipTransform transform,  FitMode fitMode,  CropRect crop,  ClipBorder border,  ClipFilter? filter,  ClipAdjustments adjustments, @AnimatableDoubleConverter()  Animatable<double> blur,  ClipMask? mask,  ClipAnimation animation, @AnimatableDoubleConverter()  Animatable<double> volume,  int fadeInUs,  int fadeOutUs,  bool muted)?  $default,) {final _that = this;
 switch (_that) {
 case _Clip() when $default != null:
-return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.speedCurve,_that.keepPitch,_that.transform,_that.fitMode,_that.crop,_that.border,_that.filter,_that.adjustments,_that.blur,_that.mask,_that.animation,_that.volume,_that.muted);case _:
+return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.speedCurve,_that.keepPitch,_that.transform,_that.fitMode,_that.crop,_that.border,_that.filter,_that.adjustments,_that.blur,_that.mask,_that.animation,_that.volume,_that.fadeInUs,_that.fadeOutUs,_that.muted);case _:
   return null;
 
 }
@@ -322,7 +324,7 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 @JsonSerializable()
 
 class _Clip extends Clip {
-  const _Clip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.speedCurve, this.keepPitch = true, this.transform = const ClipTransform(), this.fitMode = FitMode.fit, this.crop = CropRect.full, this.border = const ClipBorder(), this.filter, this.adjustments = ClipAdjustments.none, @AnimatableDoubleConverter() this.blur = const Animatable<double>.constant(0), this.mask, this.animation = ClipAnimation.none, this.volume = 1.0, this.muted = false}): super._();
+  const _Clip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.speedCurve, this.keepPitch = true, this.transform = const ClipTransform(), this.fitMode = FitMode.fit, this.crop = CropRect.full, this.border = const ClipBorder(), this.filter, this.adjustments = ClipAdjustments.none, @AnimatableDoubleConverter() this.blur = const Animatable<double>.constant(0), this.mask, this.animation = ClipAnimation.none, @AnimatableDoubleConverter() this.volume = const Animatable<double>.constant(1.0), this.fadeInUs = 0, this.fadeOutUs = 0, this.muted = false}): super._();
   factory _Clip.fromJson(Map<String, dynamic> json) => _$ClipFromJson(json);
 
 @override final  String id;
@@ -341,7 +343,9 @@ class _Clip extends Clip {
 @override@JsonKey()@AnimatableDoubleConverter() final  Animatable<double> blur;
 @override final  ClipMask? mask;
 @override@JsonKey() final  ClipAnimation animation;
-@override@JsonKey() final  double volume;
+@override@JsonKey()@AnimatableDoubleConverter() final  Animatable<double> volume;
+@override@JsonKey() final  int fadeInUs;
+@override@JsonKey() final  int fadeOutUs;
 @override@JsonKey() final  bool muted;
 
 /// Create a copy of Clip
@@ -357,18 +361,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Clip&&(identical(other.id, id) || other.id == id)&&(identical(other.media, media) || other.media == media)&&(identical(other.sourceInUs, sourceInUs) || other.sourceInUs == sourceInUs)&&(identical(other.sourceOutUs, sourceOutUs) || other.sourceOutUs == sourceOutUs)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.speedCurve, speedCurve) || other.speedCurve == speedCurve)&&(identical(other.keepPitch, keepPitch) || other.keepPitch == keepPitch)&&(identical(other.transform, transform) || other.transform == transform)&&(identical(other.fitMode, fitMode) || other.fitMode == fitMode)&&(identical(other.crop, crop) || other.crop == crop)&&(identical(other.border, border) || other.border == border)&&(identical(other.filter, filter) || other.filter == filter)&&(identical(other.adjustments, adjustments) || other.adjustments == adjustments)&&(identical(other.blur, blur) || other.blur == blur)&&(identical(other.mask, mask) || other.mask == mask)&&(identical(other.animation, animation) || other.animation == animation)&&(identical(other.volume, volume) || other.volume == volume)&&(identical(other.muted, muted) || other.muted == muted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Clip&&(identical(other.id, id) || other.id == id)&&(identical(other.media, media) || other.media == media)&&(identical(other.sourceInUs, sourceInUs) || other.sourceInUs == sourceInUs)&&(identical(other.sourceOutUs, sourceOutUs) || other.sourceOutUs == sourceOutUs)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.speedCurve, speedCurve) || other.speedCurve == speedCurve)&&(identical(other.keepPitch, keepPitch) || other.keepPitch == keepPitch)&&(identical(other.transform, transform) || other.transform == transform)&&(identical(other.fitMode, fitMode) || other.fitMode == fitMode)&&(identical(other.crop, crop) || other.crop == crop)&&(identical(other.border, border) || other.border == border)&&(identical(other.filter, filter) || other.filter == filter)&&(identical(other.adjustments, adjustments) || other.adjustments == adjustments)&&(identical(other.blur, blur) || other.blur == blur)&&(identical(other.mask, mask) || other.mask == mask)&&(identical(other.animation, animation) || other.animation == animation)&&(identical(other.volume, volume) || other.volume == volume)&&(identical(other.fadeInUs, fadeInUs) || other.fadeInUs == fadeInUs)&&(identical(other.fadeOutUs, fadeOutUs) || other.fadeOutUs == fadeOutUs)&&(identical(other.muted, muted) || other.muted == muted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,media,sourceInUs,sourceOutUs,speed,speedCurve,keepPitch,transform,fitMode,crop,border,filter,adjustments,blur,mask,animation,volume,muted);
+    return Object.hashAll([runtimeType,id,media,sourceInUs,sourceOutUs,speed,speedCurve,keepPitch,transform,fitMode,crop,border,filter,adjustments,blur,mask,animation,volume,fadeInUs,fadeOutUs,muted]);
 }
 
 @override
 String toString() {
-    return 'Clip(id: $id, media: $media, sourceInUs: $sourceInUs, sourceOutUs: $sourceOutUs, speed: $speed, speedCurve: $speedCurve, keepPitch: $keepPitch, transform: $transform, fitMode: $fitMode, crop: $crop, border: $border, filter: $filter, adjustments: $adjustments, blur: $blur, mask: $mask, animation: $animation, volume: $volume, muted: $muted)';
+    return 'Clip(id: $id, media: $media, sourceInUs: $sourceInUs, sourceOutUs: $sourceOutUs, speed: $speed, speedCurve: $speedCurve, keepPitch: $keepPitch, transform: $transform, fitMode: $fitMode, crop: $crop, border: $border, filter: $filter, adjustments: $adjustments, blur: $blur, mask: $mask, animation: $animation, volume: $volume, fadeInUs: $fadeInUs, fadeOutUs: $fadeOutUs, muted: $muted)';
 }
 
 
@@ -379,7 +383,7 @@ abstract mixin class _$ClipCopyWith<$Res> implements $ClipCopyWith<$Res> {
   factory _$ClipCopyWith(_Clip value, $Res Function(_Clip) _then) = __$ClipCopyWithImpl;
 @override @useResult
 $Res call({
- String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, SpeedCurve? speedCurve, bool keepPitch, ClipTransform transform, FitMode fitMode, CropRect crop, ClipBorder border, ClipFilter? filter, ClipAdjustments adjustments,@AnimatableDoubleConverter() Animatable<double> blur, ClipMask? mask, ClipAnimation animation, double volume, bool muted
+ String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, SpeedCurve? speedCurve, bool keepPitch, ClipTransform transform, FitMode fitMode, CropRect crop, ClipBorder border, ClipFilter? filter, ClipAdjustments adjustments,@AnimatableDoubleConverter() Animatable<double> blur, ClipMask? mask, ClipAnimation animation,@AnimatableDoubleConverter() Animatable<double> volume, int fadeInUs, int fadeOutUs, bool muted
 });
 
 
@@ -396,7 +400,7 @@ class __$ClipCopyWithImpl<$Res>
 
 /// Create a copy of Clip
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? speedCurve = freezed,Object? keepPitch = null,Object? transform = null,Object? fitMode = null,Object? crop = null,Object? border = null,Object? filter = freezed,Object? adjustments = null,Object? blur = null,Object? mask = freezed,Object? animation = null,Object? volume = null,Object? muted = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? speedCurve = freezed,Object? keepPitch = null,Object? transform = null,Object? fitMode = null,Object? crop = null,Object? border = null,Object? filter = freezed,Object? adjustments = null,Object? blur = null,Object? mask = freezed,Object? animation = null,Object? volume = null,Object? fadeInUs = null,Object? fadeOutUs = null,Object? muted = null,}) {
   return _then(_Clip(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,media: null == media ? _self.media : media // ignore: cast_nullable_to_non_nullable
@@ -415,7 +419,9 @@ as ClipAdjustments,blur: null == blur ? _self.blur : blur // ignore: cast_nullab
 as Animatable<double>,mask: freezed == mask ? _self.mask : mask // ignore: cast_nullable_to_non_nullable
 as ClipMask?,animation: null == animation ? _self.animation : animation // ignore: cast_nullable_to_non_nullable
 as ClipAnimation,volume: null == volume ? _self.volume : volume // ignore: cast_nullable_to_non_nullable
-as double,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
+as Animatable<double>,fadeInUs: null == fadeInUs ? _self.fadeInUs : fadeInUs // ignore: cast_nullable_to_non_nullable
+as int,fadeOutUs: null == fadeOutUs ? _self.fadeOutUs : fadeOutUs // ignore: cast_nullable_to_non_nullable
+as int,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -517,7 +523,7 @@ $ClipAnimationCopyWith<$Res> get animation {
 /// @nodoc
 mixin _$AudioClip {
 
- String get id; MediaRef get media; int get sourceInUs; int get sourceOutUs; double get speed; double get volume; int get fadeInUs; int get fadeOutUs;
+ String get id; MediaRef get media; int get sourceInUs; int get sourceOutUs; double get speed; bool get keepPitch;@AnimatableDoubleConverter() Animatable<double> get volume; int get fadeInUs; int get fadeOutUs; bool get muted;
 /// Create a copy of AudioClip
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -531,20 +537,20 @@ $AudioClipCopyWith<AudioClip> get copyWith => _$AudioClipCopyWithImpl<AudioClip>
 @override
 bool operator ==(Object other) {
   final _this = this as AudioClip;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AudioClip&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.media, _this.media) || other.media == _this.media)&&(identical(other.sourceInUs, _this.sourceInUs) || other.sourceInUs == _this.sourceInUs)&&(identical(other.sourceOutUs, _this.sourceOutUs) || other.sourceOutUs == _this.sourceOutUs)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.volume, _this.volume) || other.volume == _this.volume)&&(identical(other.fadeInUs, _this.fadeInUs) || other.fadeInUs == _this.fadeInUs)&&(identical(other.fadeOutUs, _this.fadeOutUs) || other.fadeOutUs == _this.fadeOutUs));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AudioClip&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.media, _this.media) || other.media == _this.media)&&(identical(other.sourceInUs, _this.sourceInUs) || other.sourceInUs == _this.sourceInUs)&&(identical(other.sourceOutUs, _this.sourceOutUs) || other.sourceOutUs == _this.sourceOutUs)&&(identical(other.speed, _this.speed) || other.speed == _this.speed)&&(identical(other.keepPitch, _this.keepPitch) || other.keepPitch == _this.keepPitch)&&(identical(other.volume, _this.volume) || other.volume == _this.volume)&&(identical(other.fadeInUs, _this.fadeInUs) || other.fadeInUs == _this.fadeInUs)&&(identical(other.fadeOutUs, _this.fadeOutUs) || other.fadeOutUs == _this.fadeOutUs)&&(identical(other.muted, _this.muted) || other.muted == _this.muted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AudioClip;
-  return Object.hash(runtimeType,_this.id,_this.media,_this.sourceInUs,_this.sourceOutUs,_this.speed,_this.volume,_this.fadeInUs,_this.fadeOutUs);
+  return Object.hash(runtimeType,_this.id,_this.media,_this.sourceInUs,_this.sourceOutUs,_this.speed,_this.keepPitch,_this.volume,_this.fadeInUs,_this.fadeOutUs,_this.muted);
 }
 
 @override
 String toString() {
   final _this = this as AudioClip;
-  return 'AudioClip(id: ${_this.id}, media: ${_this.media}, sourceInUs: ${_this.sourceInUs}, sourceOutUs: ${_this.sourceOutUs}, speed: ${_this.speed}, volume: ${_this.volume}, fadeInUs: ${_this.fadeInUs}, fadeOutUs: ${_this.fadeOutUs})';
+  return 'AudioClip(id: ${_this.id}, media: ${_this.media}, sourceInUs: ${_this.sourceInUs}, sourceOutUs: ${_this.sourceOutUs}, speed: ${_this.speed}, keepPitch: ${_this.keepPitch}, volume: ${_this.volume}, fadeInUs: ${_this.fadeInUs}, fadeOutUs: ${_this.fadeOutUs}, muted: ${_this.muted})';
 }
 
 
@@ -555,7 +561,7 @@ abstract mixin class $AudioClipCopyWith<$Res>  {
   factory $AudioClipCopyWith(AudioClip value, $Res Function(AudioClip) _then) = _$AudioClipCopyWithImpl;
 @useResult
 $Res call({
- String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, double volume, int fadeInUs, int fadeOutUs
+ String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, bool keepPitch,@AnimatableDoubleConverter() Animatable<double> volume, int fadeInUs, int fadeOutUs, bool muted
 });
 
 
@@ -572,17 +578,19 @@ class _$AudioClipCopyWithImpl<$Res>
 
 /// Create a copy of AudioClip
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? volume = null,Object? fadeInUs = null,Object? fadeOutUs = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? keepPitch = null,Object? volume = null,Object? fadeInUs = null,Object? fadeOutUs = null,Object? muted = null,}) {
   return _then(AudioClip(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,media: null == media ? _self.media : media // ignore: cast_nullable_to_non_nullable
 as MediaRef,sourceInUs: null == sourceInUs ? _self.sourceInUs : sourceInUs // ignore: cast_nullable_to_non_nullable
 as int,sourceOutUs: null == sourceOutUs ? _self.sourceOutUs : sourceOutUs // ignore: cast_nullable_to_non_nullable
 as int,speed: null == speed ? _self.speed : speed // ignore: cast_nullable_to_non_nullable
-as double,volume: null == volume ? _self.volume : volume // ignore: cast_nullable_to_non_nullable
-as double,fadeInUs: null == fadeInUs ? _self.fadeInUs : fadeInUs // ignore: cast_nullable_to_non_nullable
+as double,keepPitch: null == keepPitch ? _self.keepPitch : keepPitch // ignore: cast_nullable_to_non_nullable
+as bool,volume: null == volume ? _self.volume : volume // ignore: cast_nullable_to_non_nullable
+as Animatable<double>,fadeInUs: null == fadeInUs ? _self.fadeInUs : fadeInUs // ignore: cast_nullable_to_non_nullable
 as int,fadeOutUs: null == fadeOutUs ? _self.fadeOutUs : fadeOutUs // ignore: cast_nullable_to_non_nullable
-as int,
+as int,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 /// Create a copy of AudioClip
@@ -676,10 +684,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  double volume,  int fadeInUs,  int fadeOutUs)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  bool keepPitch, @AnimatableDoubleConverter()  Animatable<double> volume,  int fadeInUs,  int fadeOutUs,  bool muted)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AudioClip() when $default != null:
-return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.volume,_that.fadeInUs,_that.fadeOutUs);case _:
+return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.keepPitch,_that.volume,_that.fadeInUs,_that.fadeOutUs,_that.muted);case _:
   return orElse();
 
 }
@@ -697,10 +705,10 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  double volume,  int fadeInUs,  int fadeOutUs)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  bool keepPitch, @AnimatableDoubleConverter()  Animatable<double> volume,  int fadeInUs,  int fadeOutUs,  bool muted)  $default,) {final _that = this;
 switch (_that) {
 case _AudioClip():
-return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.volume,_that.fadeInUs,_that.fadeOutUs);case _:
+return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.keepPitch,_that.volume,_that.fadeInUs,_that.fadeOutUs,_that.muted);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -717,10 +725,10 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  double volume,  int fadeInUs,  int fadeOutUs)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  MediaRef media,  int sourceInUs,  int sourceOutUs,  double speed,  bool keepPitch, @AnimatableDoubleConverter()  Animatable<double> volume,  int fadeInUs,  int fadeOutUs,  bool muted)?  $default,) {final _that = this;
 switch (_that) {
 case _AudioClip() when $default != null:
-return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.volume,_that.fadeInUs,_that.fadeOutUs);case _:
+return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.speed,_that.keepPitch,_that.volume,_that.fadeInUs,_that.fadeOutUs,_that.muted);case _:
   return null;
 
 }
@@ -732,7 +740,7 @@ return $default(_that.id,_that.media,_that.sourceInUs,_that.sourceOutUs,_that.sp
 @JsonSerializable()
 
 class _AudioClip extends AudioClip {
-  const _AudioClip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.volume = 1.0, this.fadeInUs = 0, this.fadeOutUs = 0}): super._();
+  const _AudioClip({required this.id, required this.media, required this.sourceInUs, required this.sourceOutUs, this.speed = 1.0, this.keepPitch = true, @AnimatableDoubleConverter() this.volume = const Animatable<double>.constant(1.0), this.fadeInUs = 0, this.fadeOutUs = 0, this.muted = false}): super._();
   factory _AudioClip.fromJson(Map<String, dynamic> json) => _$AudioClipFromJson(json);
 
 @override final  String id;
@@ -740,9 +748,11 @@ class _AudioClip extends AudioClip {
 @override final  int sourceInUs;
 @override final  int sourceOutUs;
 @override@JsonKey() final  double speed;
-@override@JsonKey() final  double volume;
+@override@JsonKey() final  bool keepPitch;
+@override@JsonKey()@AnimatableDoubleConverter() final  Animatable<double> volume;
 @override@JsonKey() final  int fadeInUs;
 @override@JsonKey() final  int fadeOutUs;
+@override@JsonKey() final  bool muted;
 
 /// Create a copy of AudioClip
 /// with the given fields replaced by the non-null parameter values.
@@ -757,18 +767,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AudioClip&&(identical(other.id, id) || other.id == id)&&(identical(other.media, media) || other.media == media)&&(identical(other.sourceInUs, sourceInUs) || other.sourceInUs == sourceInUs)&&(identical(other.sourceOutUs, sourceOutUs) || other.sourceOutUs == sourceOutUs)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.volume, volume) || other.volume == volume)&&(identical(other.fadeInUs, fadeInUs) || other.fadeInUs == fadeInUs)&&(identical(other.fadeOutUs, fadeOutUs) || other.fadeOutUs == fadeOutUs));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AudioClip&&(identical(other.id, id) || other.id == id)&&(identical(other.media, media) || other.media == media)&&(identical(other.sourceInUs, sourceInUs) || other.sourceInUs == sourceInUs)&&(identical(other.sourceOutUs, sourceOutUs) || other.sourceOutUs == sourceOutUs)&&(identical(other.speed, speed) || other.speed == speed)&&(identical(other.keepPitch, keepPitch) || other.keepPitch == keepPitch)&&(identical(other.volume, volume) || other.volume == volume)&&(identical(other.fadeInUs, fadeInUs) || other.fadeInUs == fadeInUs)&&(identical(other.fadeOutUs, fadeOutUs) || other.fadeOutUs == fadeOutUs)&&(identical(other.muted, muted) || other.muted == muted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,media,sourceInUs,sourceOutUs,speed,volume,fadeInUs,fadeOutUs);
+    return Object.hash(runtimeType,id,media,sourceInUs,sourceOutUs,speed,keepPitch,volume,fadeInUs,fadeOutUs,muted);
 }
 
 @override
 String toString() {
-    return 'AudioClip(id: $id, media: $media, sourceInUs: $sourceInUs, sourceOutUs: $sourceOutUs, speed: $speed, volume: $volume, fadeInUs: $fadeInUs, fadeOutUs: $fadeOutUs)';
+    return 'AudioClip(id: $id, media: $media, sourceInUs: $sourceInUs, sourceOutUs: $sourceOutUs, speed: $speed, keepPitch: $keepPitch, volume: $volume, fadeInUs: $fadeInUs, fadeOutUs: $fadeOutUs, muted: $muted)';
 }
 
 
@@ -779,7 +789,7 @@ abstract mixin class _$AudioClipCopyWith<$Res> implements $AudioClipCopyWith<$Re
   factory _$AudioClipCopyWith(_AudioClip value, $Res Function(_AudioClip) _then) = __$AudioClipCopyWithImpl;
 @override @useResult
 $Res call({
- String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, double volume, int fadeInUs, int fadeOutUs
+ String id, MediaRef media, int sourceInUs, int sourceOutUs, double speed, bool keepPitch,@AnimatableDoubleConverter() Animatable<double> volume, int fadeInUs, int fadeOutUs, bool muted
 });
 
 
@@ -796,17 +806,19 @@ class __$AudioClipCopyWithImpl<$Res>
 
 /// Create a copy of AudioClip
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? volume = null,Object? fadeInUs = null,Object? fadeOutUs = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? media = null,Object? sourceInUs = null,Object? sourceOutUs = null,Object? speed = null,Object? keepPitch = null,Object? volume = null,Object? fadeInUs = null,Object? fadeOutUs = null,Object? muted = null,}) {
   return _then(_AudioClip(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,media: null == media ? _self.media : media // ignore: cast_nullable_to_non_nullable
 as MediaRef,sourceInUs: null == sourceInUs ? _self.sourceInUs : sourceInUs // ignore: cast_nullable_to_non_nullable
 as int,sourceOutUs: null == sourceOutUs ? _self.sourceOutUs : sourceOutUs // ignore: cast_nullable_to_non_nullable
 as int,speed: null == speed ? _self.speed : speed // ignore: cast_nullable_to_non_nullable
-as double,volume: null == volume ? _self.volume : volume // ignore: cast_nullable_to_non_nullable
-as double,fadeInUs: null == fadeInUs ? _self.fadeInUs : fadeInUs // ignore: cast_nullable_to_non_nullable
+as double,keepPitch: null == keepPitch ? _self.keepPitch : keepPitch // ignore: cast_nullable_to_non_nullable
+as bool,volume: null == volume ? _self.volume : volume // ignore: cast_nullable_to_non_nullable
+as Animatable<double>,fadeInUs: null == fadeInUs ? _self.fadeInUs : fadeInUs // ignore: cast_nullable_to_non_nullable
 as int,fadeOutUs: null == fadeOutUs ? _self.fadeOutUs : fadeOutUs // ignore: cast_nullable_to_non_nullable
-as int,
+as int,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

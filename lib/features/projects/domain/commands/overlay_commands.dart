@@ -226,6 +226,9 @@ final class TrimOverlayCommand extends EditCommand {
           ? clip.blur
           : shiftKeyframes(clip.blur, shift, lerpDouble),
       mask: shift == 0 ? clip.mask : clip.mask?.shifted(shift),
+      volume: shift == 0
+          ? clip.volume
+          : shiftKeyframes(clip.volume, shift, lerpDouble),
     );
     final updatedItem = PlacedClip(startUs: startUs, clip: updatedClip);
     if (trackOverlaps(track, updatedItem.range, ignoreClipId: clipId)) {

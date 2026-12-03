@@ -28,19 +28,29 @@ class MediaPicker(private val activity: Activity) : MediaPickerHostApi {
     private var pending: CompletableDeferred<List<Uri>>? = null
 
     override suspend fun pickVisualMedia(allowMultiple: Boolean): List<PickedMedia> =
-        pick(allowMultiple = allowMultiple, imagesOnly = false)
+        pick(allowMultiple = allowMultiple, mode = PickMode.VISUAL)
 
     override suspend fun pickImage(): PickedMedia? =
-        pick(allowMultiple = false, imagesOnly = true)
+        pick(allowMultiple = false, mode = PickMode.IMAGE)
             .firstOrNull { it.kind == PickedMediaKind.IMAGE }
 
-    private suspend fun pick(allowMultiple: Boolean, imagesOnly: Boolean): List<PickedMedia> {
+    override suspend fun pickAudio(allowMultiple: Boolean): List<PickedMedia> =
+        pick(allowMultiple = allowMultiple, mode = PickMode.AUDIO)
+            .filter { it.kind == PickedMediaKind.AUDIO }
+
+    override suspend fun pickVideo(): PickedMedia? =
+        pick(allowMultiple = false, mode = PickMode.VIDEO)
+            .firstOrNull { it.kind == PickedMediaKind.VIDEO }
+
+    private enum class PickMode { VISUAL, IMAGE, AUDIO, VIDEO }
+
+    private suspend fun pick(allowMultiple: Boolean, mode: PickMode): List<PickedMedia> {
         check(pending == null) { "A media picker is already open" }
         val result = CompletableDeferred<List<Uri>>()
         pending = result
         try {
             @Suppress("DEPRECATION") // FlutterActivity has no ActivityResult registry.
-            activity.startActivityForResult(buildIntent(allowMultiple, imagesOnly), REQUEST_CODE)
+            activity.startActivityForResult(buildIntent(allowMultiple, mode), REQUEST_CODE)
         } catch (e: Exception) {
             pending = null
             throw e
@@ -49,7 +59,7 @@ class MediaPicker(private val activity: Activity) : MediaPickerHostApi {
         return withContext(Dispatchers.IO) {
             uris.mapNotNull { uri ->
                 persistReadPermission(activity.contentResolver, uri)
-                readMetadata(activity, uri)
+                readMetadata(activity, uri, preferAudio = mode == PickMode.AUDIO)
             }
         }
     }
@@ -69,23 +79,36 @@ class MediaPicker(private val activity: Activity) : MediaPickerHostApi {
         pending = null
     }
 
-    private fun buildIntent(allowMultiple: Boolean, imagesOnly: Boolean): Intent =
-        if (isPhotoPickerAvailable()) {
-            // No type shows both images and videos; "image/*" filters to photos only.
-            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
-                if (imagesOnly) type = "image/*"
+    private fun buildIntent(allowMultiple: Boolean, mode: PickMode): Intent =
+        when {
+            mode == PickMode.AUDIO -> Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "audio/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                )
+            }
+            isPhotoPickerAvailable() -> Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                when (mode) {
+                    PickMode.IMAGE -> type = "image/*"
+                    PickMode.VIDEO -> type = "video/*"
+                    PickMode.VISUAL, PickMode.AUDIO -> Unit
+                }
                 if (allowMultiple) {
                     putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
                 }
             }
-        } else {
-            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            else -> Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                if (imagesOnly) {
-                    type = "image/*"
-                } else {
-                    type = "*/*"
-                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
+                when (mode) {
+                    PickMode.IMAGE -> type = "image/*"
+                    PickMode.VIDEO -> type = "video/*"
+                    PickMode.VISUAL, PickMode.AUDIO -> {
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
+                    }
                 }
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
                 addFlags(
@@ -121,10 +144,15 @@ class MediaPicker(private val activity: Activity) : MediaPickerHostApi {
             }
         }
 
-        private fun readMetadata(context: Context, uri: Uri): PickedMedia? = try {
+        private fun readMetadata(
+            context: Context,
+            uri: Uri,
+            preferAudio: Boolean = false,
+        ): PickedMedia? = try {
             val mime = context.contentResolver.getType(uri).orEmpty()
             val name = displayName(context.contentResolver, uri)
             when {
+                preferAudio || mime.startsWith("audio/") -> readAudio(context, uri, name)
                 mime.startsWith("video/") -> readVideo(context, uri, name)
                 mime.startsWith("image/") -> readImage(context.contentResolver, uri, name)
                 else -> null
@@ -132,6 +160,28 @@ class MediaPicker(private val activity: Activity) : MediaPickerHostApi {
         } catch (e: Exception) {
             Log.w(TAG, "Could not read metadata of $uri", e)
             null
+        }
+
+        private fun readAudio(context: Context, uri: Uri, name: String?): PickedMedia? {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                val durationMs = retriever
+                    .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull() ?: return null
+                if (durationMs <= 0) return null
+                return PickedMedia(
+                    uri = uri.toString(),
+                    kind = PickedMediaKind.AUDIO,
+                    durationUs = durationMs * 1000,
+                    width = 0,
+                    height = 0,
+                    rotationDegrees = 0,
+                    displayName = name,
+                )
+            } finally {
+                retriever.release()
+            }
         }
 
         private fun readVideo(context: Context, uri: Uri, name: String?): PickedMedia? {

@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cleancut/app/app.dart';
 import 'package:cleancut/app/l10n/gen/app_localizations.dart';
 import 'package:cleancut/app/theme/app_theme.dart';
+import 'package:cleancut/core/storage/app_directories.dart';
 import 'package:cleancut/engine/media_engine.dart';
+import 'package:cleancut/engine/voice_recorder.dart';
 import 'package:cleancut/features/media_import/domain/media_picker.dart';
 import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
@@ -62,6 +65,8 @@ class InMemoryProjectRepository implements ProjectRepository {
 class FakeMediaPicker implements MediaPicker {
   List<MediaRef> next = const [];
   MediaRef? nextImage;
+  List<MediaRef> nextAudio = const [];
+  MediaRef? nextVideo;
   int calls = 0;
 
   @override
@@ -73,6 +78,18 @@ class FakeMediaPicker implements MediaPicker {
   @override
   Future<MediaRef?> pickImage() async {
     return nextImage;
+  }
+
+  @override
+  Future<List<MediaRef>> pickAudio({bool allowMultiple = true}) async {
+    calls++;
+    return nextAudio;
+  }
+
+  @override
+  Future<MediaRef?> pickVideo() async {
+    calls++;
+    return nextVideo;
   }
 }
 
@@ -163,11 +180,19 @@ class FakeMediaEngine implements MediaEngine {
   @override
   Future<void> pause() async => calls.add('pause');
 
+  bool previewMuted = false;
+
   @override
   Future<void> seekTo(int positionUs) async {
     calls.add('seek');
     seeks.add(positionUs);
     await seekGate?.future;
+  }
+
+  @override
+  Future<void> setPreviewMuted({required bool muted}) async {
+    previewMuted = muted;
+    calls.add('mute:$muted');
   }
 
   @override
@@ -211,6 +236,63 @@ class FakeMediaEngine implements MediaEngine {
   }
 }
 
+/// In-memory [VoiceRecorder] for widget and unit tests.
+class FakeVoiceRecorder implements VoiceRecorder {
+  bool granted = true;
+  bool grantOnRequest = true;
+  bool isRecording = false;
+  String? lastOutputPath;
+  int nextDurationUs = 2500000;
+  final calls = <String>[];
+
+  final _amplitudes = StreamController<double>.broadcast(sync: true);
+  final _errors = StreamController<String>.broadcast(sync: true);
+
+  void emitAmplitude(double level) => _amplitudes.add(level);
+
+  void emitError(String message) => _errors.add(message);
+
+  @override
+  Stream<double> get amplitudes => _amplitudes.stream;
+
+  @override
+  Stream<String> get errors => _errors.stream;
+
+  @override
+  Future<bool> hasMicPermission() async {
+    calls.add('hasPermission');
+    return granted;
+  }
+
+  @override
+  Future<bool> requestMicPermission() async {
+    calls.add('requestPermission');
+    if (grantOnRequest) granted = true;
+    return granted;
+  }
+
+  @override
+  Future<void> startRecording(String outputPath) async {
+    calls.add('start:$outputPath');
+    lastOutputPath = outputPath;
+    isRecording = true;
+  }
+
+  @override
+  Future<RecordedAudio?> stopRecording() async {
+    calls.add('stop');
+    if (!isRecording || lastOutputPath == null) return null;
+    isRecording = false;
+    return RecordedAudio(path: lastOutputPath!, durationUs: nextDurationUs);
+  }
+
+  @override
+  Future<void> cancelRecording() async {
+    calls.add('cancel');
+    isRecording = false;
+  }
+}
+
 /// In-memory [TextPresetRepository]; [saves] counts `saveAll` calls.
 class InMemoryTextPresetRepository implements TextPresetRepository {
   /// Creates a store holding [presets].
@@ -241,6 +323,7 @@ class TestEnv {
   final textPresets = InMemoryTextPresetRepository();
   final picker = FakeMediaPicker();
   final engine = FakeMediaEngine();
+  final voiceRecorder = FakeVoiceRecorder();
   final String Function() ids = sequentialIds('new');
 
   List<Override> get overrides => [
@@ -248,6 +331,10 @@ class TestEnv {
     textPresetRepositoryProvider.overrideWith((ref) async => textPresets),
     mediaPickerProvider.overrideWithValue(picker),
     mediaEngineProvider.overrideWithValue(engine),
+    voiceRecorderProvider.overrideWithValue(voiceRecorder),
+    appDocumentsDirectoryProvider.overrideWith(
+      (ref) async => Directory.systemTemp,
+    ),
     idGeneratorProvider.overrideWithValue(ids),
     clockProvider.overrideWithValue(() => testTime),
   ];

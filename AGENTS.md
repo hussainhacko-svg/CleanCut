@@ -105,15 +105,17 @@ lib/
     settings/                   # domain/app_settings, data/file_settings_repository,
                                 # presentation/settings_screen + providers
 pigeons/                        # bridge definitions (source of truth)
-  engine.dart, media_picker.dart
+  engine.dart, media_picker.dart, voice_recorder.dart
 android/app/src/main/kotlin/com/hussainhacko/cleancut/
   MainActivity.kt
   engine/                       # EngineHost, Media3Composer, CompositionPlan,
                                 # PreviewPlayer, ClipLook (math), ClipRenderEffect (GL),
+                                # AudioEnvelope, AudioEnvelopeProcessor,
                                 # Thumbnail*/Waveform*/PeakAccumulator, CacheKeys,
                                 # CubeLut, LutLibrary, FilterPreviewGenerator,
                                 # EngineApi.g.kt
   media/                        # MediaPicker.kt, MediaPickerApi.g.kt
+  voice/                        # VoiceRecorder.kt, VoiceRecorderApi.g.kt
 android/app/src/test/kotlin/…/engine/   # JVM unit tests
 test/                           # mirrors lib/ (core/, features/<f>/{domain,data,presentation})
   helpers/fakes.dart            # fakes (engine, picker, repositories) + TestEnv
@@ -152,10 +154,11 @@ docs/PLAN.md, docs/DESIGN.md
   points over source progress (0–1), monotone cubic in log-speed space;
   model and engine both use the same **64 constant-speed steps**. Trim
   stretches a curve; split divides it (each half resampled from the original).
-- **Schema:** `Project.currentSchemaVersion` is **10** (v2 speed curves, v3
+- **Schema:** `Project.currentSchemaVersion` is **11** (v2 speed curves, v3
   crop/border/background/keyframes, v4 filter/adjustments, v5 blur/mask,
   v6 main-track transitions, v7 clip animation, v8 text tracks, v9 text
-  gradient/strokes/shadows/box, v10 text animation). Any
+  gradient/strokes/shadows/box, v10 text animation, v11 keyframable volume,
+  clip fades, audio keepPitch/muted, mainTrack muted). Any
   format change bumps it with a migration in `project_codec.dart` and a
   migration test.
 - Minimum clip length is 0.1 s.
@@ -298,7 +301,46 @@ docs/PLAN.md, docs/DESIGN.md
 | 7B — clip animation (In / Out / Combo, Ken Burns) | done | `main` (PR #20) |
 | 8A — core text, basic style & Arabic fonts | done | `main` (PR #21) |
 | 8B — advanced text style & saved presets | done | `main` (PR #23) |
-| 8C — text motion (In / Out / Loop, reveals) | ready for review | `feat/phase-8c-text-motion` |
+| 8C — text motion (In / Out / Loop, reveals) | done | `main` (PR #24) |
+| 9 — audio (import, extract, mixing, voiceover) | ready for review | `feat/phase-9-audio` |
+
+**Phase 9 handoff (Gemini, 2026-12-03, on `feat/phase-9-audio`, uncommitted):**
+owner chose a single PR for all of Phase 9, both zero-copy extract paths
+(selected timeline video clip + gallery video from Music tool), CapCut-style
+0%–200% unified Volume panel (keyframable volume + mute + fade in/out on both
+video and audio clips), project-level `MainTrack.muted` speaker toggle,
+tap-to-record Voiceover with 3-2-1 countdown + silent preview playback, and
+adding `Duplicate` + constant speed (0.1×–10× + Keep pitch) to the audio dock.
+Implemented end-to-end: schema v11 (`project_codec.dart` v10→v11 migrates
+scalar `volume` on main/overlay/audio clips to `Animatable<double>`, plus
+`Clip.fadeInUs`/`fadeOutUs`, `AudioClip.keepPitch`/`muted`, `MainTrack.muted`;
+`VolumeLimits.effectiveFades` scales overlapping fades proportionally so trim
+or speed changes never invalidate clips); `audio_lookup.dart` +
+`audio_commands.dart` (add, extract, trim, move/lane-switch, split, duplicate,
+delete, speed, keepPitch, unified `SetClipAudioCommand`, `SetMainTrackMutedCommand`,
+and volume keyframe retiming in `clip_commands.dart`/`overlay_commands.dart`);
+Pigeon extensions (`media_picker.dart` `pickAudio`/`pickVideo`, `engine.dart`
+`AudioEnvelopeSpec`/`AudioTrackSpec`/`setPreviewMuted`, and dedicated
+`pigeons/voice_recorder.dart` in `com.hussainhacko.cleancut.voice`); native
+Kotlin `AudioEnvelope.kt` + `AudioEnvelopeProcessor.kt` (`BaseAudioProcessor`
+using `StreamMetadata.positionOffsetUs`, safe 16-bit/float PCM clamping for
+200% boost, combining volume curve + fades + transition crossfades, live-swapped
+via `LiveAudioEnvelope`), multi-track audio-only `EditedMediaItemSequence`s
+with `setRemoveVideo(true)` in `Media3Composer.kt`, and `VoiceRecorder.kt`
+(`RECORD_AUDIO` runtime permission + mono 48 kHz AAC `.m4a` + 20 Hz amplitude
+meter); UI in `volume_panel.dart`, `voiceover_panel.dart`, `SpeedPanel`
+binding for audio clips, Music bottom sheet, and `timeline_view.dart` (wired
+mute-original speaker, audio trim handles, long-press move/lane-switch,
+keyframe markers, and live growing recording pill). All checks green:
+`fvm dart format .`, `fvm flutter analyze` (0 issues), `fvm flutter test`
+(661/661 passed), and `./gradlew :app:testDebugUnitTest` (114/114 passed).
+Emulator (`-gpu host`, `Medium_Phone_API_37.0`) passed: v10→v11 migration on
+existing project, SAF WAV import + decoded waveform, multi-sequence playback,
+Volume panel (audio & video), zero-copy Extract audio, real `RECORD_AUDIO`
+permission prompt, 3-2-1 countdown, live voiceover `.m4a` recording with
+growing timeline pill extending duration, reload persistence, and zero engine
+errors in logcat. Commit as `feat(audio)!:` with the v10→v11 migration in the
+body after review.
 
 **Phase 8C handoff (Claude, 2026-12-03, on `feat/phase-8c-text-motion`,
 uncommitted):** owner chose CapCut-style presets, character reveals in 8C,

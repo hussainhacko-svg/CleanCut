@@ -967,4 +967,101 @@ class AppLocalizationsEn extends AppLocalizations {
   String textSavedPresetLabel(int index) {
     return 'Saved style $index';
   }
+
+  @override
+  String get timelineUnmuteOriginal => 'Unmute original audio';
+
+  @override
+  String get musicAddTitle => 'Add audio';
+
+  @override
+  String get musicFromDevice => 'Audio from device';
+
+  @override
+  String get musicFromDeviceSubtitle =>
+      'Import MP3, WAV, M4A and other audio files';
+
+  @override
+  String get musicExtractFromVideo => 'Extract from video';
+
+  @override
+  String get musicExtractFromVideoSubtitle =>
+      'Use the soundtrack from a video in your gallery';
+
+  @override
+  String get audioVideoNoTrack => 'That video has no audio track.';
+
+  @override
+  String get audioSplitOutside =>
+      'Move the playhead inside the audio clip to split.';
+
+  @override
+  String get volumeLevel => 'Volume';
+
+  @override
+  String get volumeMute => 'Mute';
+
+  @override
+  String get volumeUnmute => 'Unmute';
+
+  @override
+  String get volumeExtractAudio => 'Extract audio';
+
+  @override
+  String get volumeExtracted => 'Audio extracted to audio track.';
+
+  @override
+  String get volumeFadeIn => 'Fade in';
+
+  @override
+  String get volumeFadeOut => 'Fade out';
+
+  @override
+  String get volumeNoAudio => 'Images do not have an audio track.';
+
+  @override
+  String volumeSecondsValue(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String volumeFadeInvalid(String max) {
+    return 'Enter a duration from 0 to $max s.';
+  }
+
+  @override
+  String get voiceoverTitle => 'Voiceover';
+
+  @override
+  String get voiceoverDefaultName => 'Voiceover';
+
+  @override
+  String get voiceoverTapToRecord => 'Tap to record at the playhead';
+
+  @override
+  String get voiceoverRecording => 'Recording…';
+
+  @override
+  String get voiceoverRecord => 'Start recording';
+
+  @override
+  String get voiceoverStop => 'Stop recording';
+
+  @override
+  String voiceoverCountdown(int seconds) {
+    return 'Starting in $seconds';
+  }
+
+  @override
+  String get voiceoverPermissionDenied =>
+      'Microphone permission is required to record a voiceover.';
+
+  @override
+  String get voiceoverPermissionRetry => 'Allow microphone';
+
+  @override
+  String get voiceoverTooShort => 'Recording was too short to add.';
+
+  @override
+  String get voiceoverFailed => 'Could not record audio.';
 }

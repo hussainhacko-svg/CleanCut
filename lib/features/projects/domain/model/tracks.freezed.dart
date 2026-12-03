@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$MainTrack {
 
- List<Clip> get clips; Map<String, ClipTransition> get transitions;
+ List<Clip> get clips; Map<String, ClipTransition> get transitions; bool get muted;
 /// Create a copy of MainTrack
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $MainTrackCopyWith<MainTrack> get copyWith => _$MainTrackCopyWithImpl<MainTrack>
 @override
 bool operator ==(Object other) {
   final _this = this as MainTrack;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MainTrack&&const DeepCollectionEquality().equals(other.clips, _this.clips)&&const DeepCollectionEquality().equals(other.transitions, _this.transitions));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MainTrack&&const DeepCollectionEquality().equals(other.clips, _this.clips)&&const DeepCollectionEquality().equals(other.transitions, _this.transitions)&&(identical(other.muted, _this.muted) || other.muted == _this.muted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as MainTrack;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.clips),const DeepCollectionEquality().hash(_this.transitions));
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.clips),const DeepCollectionEquality().hash(_this.transitions),_this.muted);
 }
 
 @override
 String toString() {
   final _this = this as MainTrack;
-  return 'MainTrack(clips: ${_this.clips}, transitions: ${_this.transitions})';
+  return 'MainTrack(clips: ${_this.clips}, transitions: ${_this.transitions}, muted: ${_this.muted})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $MainTrackCopyWith<$Res>  {
   factory $MainTrackCopyWith(MainTrack value, $Res Function(MainTrack) _then) = _$MainTrackCopyWithImpl;
 @useResult
 $Res call({
- List<Clip> clips, Map<String, ClipTransition> transitions
+ List<Clip> clips, Map<String, ClipTransition> transitions, bool muted
 });
 
 
@@ -71,11 +71,12 @@ class _$MainTrackCopyWithImpl<$Res>
 
 /// Create a copy of MainTrack
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? clips = null,Object? transitions = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? clips = null,Object? transitions = null,Object? muted = null,}) {
   return _then(MainTrack(
 clips: null == clips ? _self.clips : clips // ignore: cast_nullable_to_non_nullable
 as List<Clip>,transitions: null == transitions ? _self.transitions : transitions // ignore: cast_nullable_to_non_nullable
-as Map<String, ClipTransition>,
+as Map<String, ClipTransition>,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -160,10 +161,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<Clip> clips,  Map<String, ClipTransition> transitions)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<Clip> clips,  Map<String, ClipTransition> transitions,  bool muted)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MainTrack() when $default != null:
-return $default(_that.clips,_that.transitions);case _:
+return $default(_that.clips,_that.transitions,_that.muted);case _:
   return orElse();
 
 }
@@ -181,10 +182,10 @@ return $default(_that.clips,_that.transitions);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<Clip> clips,  Map<String, ClipTransition> transitions)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<Clip> clips,  Map<String, ClipTransition> transitions,  bool muted)  $default,) {final _that = this;
 switch (_that) {
 case _MainTrack():
-return $default(_that.clips,_that.transitions);case _:
+return $default(_that.clips,_that.transitions,_that.muted);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +202,10 @@ return $default(_that.clips,_that.transitions);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<Clip> clips,  Map<String, ClipTransition> transitions)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<Clip> clips,  Map<String, ClipTransition> transitions,  bool muted)?  $default,) {final _that = this;
 switch (_that) {
 case _MainTrack() when $default != null:
-return $default(_that.clips,_that.transitions);case _:
+return $default(_that.clips,_that.transitions,_that.muted);case _:
   return null;
 
 }
@@ -216,7 +217,7 @@ return $default(_that.clips,_that.transitions);case _:
 @JsonSerializable()
 
 class _MainTrack extends MainTrack {
-  const _MainTrack({ List<Clip> clips = const <Clip>[],  Map<String, ClipTransition> transitions = const <String, ClipTransition>{}}): _clips = clips,_transitions = transitions,super._();
+  const _MainTrack({ List<Clip> clips = const <Clip>[],  Map<String, ClipTransition> transitions = const <String, ClipTransition>{}, this.muted = false}): _clips = clips,_transitions = transitions,super._();
   factory _MainTrack.fromJson(Map<String, dynamic> json) => _$MainTrackFromJson(json);
 
  final  List<Clip> _clips;
@@ -233,6 +234,7 @@ class _MainTrack extends MainTrack {
   return EqualUnmodifiableMapView(_transitions);
 }
 
+@override@JsonKey() final  bool muted;
 
 /// Create a copy of MainTrack
 /// with the given fields replaced by the non-null parameter values.
@@ -247,18 +249,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MainTrack&&const DeepCollectionEquality().equals(other.clips, _clips)&&const DeepCollectionEquality().equals(other.transitions, _transitions));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MainTrack&&const DeepCollectionEquality().equals(other.clips, _clips)&&const DeepCollectionEquality().equals(other.transitions, _transitions)&&(identical(other.muted, muted) || other.muted == muted));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_clips),const DeepCollectionEquality().hash(_transitions));
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_clips),const DeepCollectionEquality().hash(_transitions),muted);
 }
 
 @override
 String toString() {
-    return 'MainTrack(clips: $clips, transitions: $transitions)';
+    return 'MainTrack(clips: $clips, transitions: $transitions, muted: $muted)';
 }
 
 
@@ -269,7 +271,7 @@ abstract mixin class _$MainTrackCopyWith<$Res> implements $MainTrackCopyWith<$Re
   factory _$MainTrackCopyWith(_MainTrack value, $Res Function(_MainTrack) _then) = __$MainTrackCopyWithImpl;
 @override @useResult
 $Res call({
- List<Clip> clips, Map<String, ClipTransition> transitions
+ List<Clip> clips, Map<String, ClipTransition> transitions, bool muted
 });
 
 
@@ -286,11 +288,12 @@ class __$MainTrackCopyWithImpl<$Res>
 
 /// Create a copy of MainTrack
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? clips = null,Object? transitions = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? clips = null,Object? transitions = null,Object? muted = null,}) {
   return _then(_MainTrack(
 clips: null == clips ? _self._clips : clips // ignore: cast_nullable_to_non_nullable
 as List<Clip>,transitions: null == transitions ? _self._transitions : transitions // ignore: cast_nullable_to_non_nullable
-as Map<String, ClipTransition>,
+as Map<String, ClipTransition>,muted: null == muted ? _self.muted : muted // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

@@ -235,9 +235,9 @@ abstract class _$TimelineSelectionController
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style and Text animation panels
-/// follow taps between text clips; other selection changes close any open
-/// panel.
+/// it follows the tapped clip), the Volume panel follows taps between
+/// video/audio clips, and the Text style and Text animation panels follow taps
+/// between text clips; other selection changes close any open panel.
 
 @ProviderFor(OpenToolPanel)
 final openToolPanelProvider = OpenToolPanelFamily._();
@@ -245,17 +245,17 @@ final openToolPanelProvider = OpenToolPanelFamily._();
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style and Text animation panels
-/// follow taps between text clips; other selection changes close any open
-/// panel.
+/// it follows the tapped clip), the Volume panel follows taps between
+/// video/audio clips, and the Text style and Text animation panels follow taps
+/// between text clips; other selection changes close any open panel.
 final class OpenToolPanelProvider
     extends $NotifierProvider<OpenToolPanel, ToolPanelKind?> {
   /// The tool panel open in a project's editor, if any. Selecting a transition
   /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
-  /// it follows the tapped clip), and the Text style and Text animation panels
-  /// follow taps between text clips; other selection changes close any open
-  /// panel.
+  /// it follows the tapped clip), the Volume panel follows taps between
+  /// video/audio clips, and the Text style and Text animation panels follow taps
+  /// between text clips; other selection changes close any open panel.
   OpenToolPanelProvider._({
     required OpenToolPanelFamily super.from,
     required String super.argument,
@@ -300,14 +300,14 @@ final class OpenToolPanelProvider
   }
 }
 
-String _$openToolPanelHash() => r'b2bd7e2f4060cb2e33c92c3742c3694d3c2aba05';
+String _$openToolPanelHash() => r'1df8a97158e21593f343d234a2e3aa20ef0496e6';
 
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style and Text animation panels
-/// follow taps between text clips; other selection changes close any open
-/// panel.
+/// it follows the tapped clip), the Volume panel follows taps between
+/// video/audio clips, and the Text style and Text animation panels follow taps
+/// between text clips; other selection changes close any open panel.
 
 final class OpenToolPanelFamily extends $Family
     with
@@ -330,9 +330,9 @@ final class OpenToolPanelFamily extends $Family
   /// The tool panel open in a project's editor, if any. Selecting a transition
   /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
   /// when the selection moves to another main or overlay clip (CapCut-style,
-  /// it follows the tapped clip), and the Text style and Text animation panels
-  /// follow taps between text clips; other selection changes close any open
-  /// panel.
+  /// it follows the tapped clip), the Volume panel follows taps between
+  /// video/audio clips, and the Text style and Text animation panels follow taps
+  /// between text clips; other selection changes close any open panel.
 
   OpenToolPanelProvider call(String projectId) =>
       OpenToolPanelProvider._(argument: projectId, from: this);
@@ -344,9 +344,9 @@ final class OpenToolPanelFamily extends $Family
 /// The tool panel open in a project's editor, if any. Selecting a transition
 /// boundary opens [ToolPanelKind.transition]; the Animation panel stays open
 /// when the selection moves to another main or overlay clip (CapCut-style,
-/// it follows the tapped clip), and the Text style and Text animation panels
-/// follow taps between text clips; other selection changes close any open
-/// panel.
+/// it follows the tapped clip), the Volume panel follows taps between
+/// video/audio clips, and the Text style and Text animation panels follow taps
+/// between text clips; other selection changes close any open panel.
 
 abstract class _$OpenToolPanel extends $Notifier<ToolPanelKind?> {
   late final _$args = ref.$arg as String;
@@ -775,4 +775,118 @@ final class ClipFilterPreviewsFamily extends $Family
 
   @override
   String toString() => r'clipFilterPreviewsProvider';
+}
+
+/// Drives voiceover permission, 3-2-1 countdown, muted preview playback,
+/// live mic amplitude metering, and undoable clip insertion (Phase 9).
+
+@ProviderFor(VoiceoverController)
+final voiceoverControllerProvider = VoiceoverControllerFamily._();
+
+/// Drives voiceover permission, 3-2-1 countdown, muted preview playback,
+/// live mic amplitude metering, and undoable clip insertion (Phase 9).
+final class VoiceoverControllerProvider
+    extends $NotifierProvider<VoiceoverController, VoiceoverState> {
+  /// Drives voiceover permission, 3-2-1 countdown, muted preview playback,
+  /// live mic amplitude metering, and undoable clip insertion (Phase 9).
+  VoiceoverControllerProvider._({
+    required VoiceoverControllerFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'voiceoverControllerProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$voiceoverControllerHash();
+
+  @override
+  String toString() {
+    return r'voiceoverControllerProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  VoiceoverController create() => VoiceoverController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(VoiceoverState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<VoiceoverState>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is VoiceoverControllerProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$voiceoverControllerHash() =>
+    r'984e39e16ffc3ae461145e4018621b5629cfd596';
+
+/// Drives voiceover permission, 3-2-1 countdown, muted preview playback,
+/// live mic amplitude metering, and undoable clip insertion (Phase 9).
+
+final class VoiceoverControllerFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          VoiceoverController,
+          VoiceoverState,
+          VoiceoverState,
+          VoiceoverState,
+          String
+        > {
+  VoiceoverControllerFamily._()
+    : super(
+        retry: null,
+        name: r'voiceoverControllerProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Drives voiceover permission, 3-2-1 countdown, muted preview playback,
+  /// live mic amplitude metering, and undoable clip insertion (Phase 9).
+
+  VoiceoverControllerProvider call(String projectId) =>
+      VoiceoverControllerProvider._(argument: projectId, from: this);
+
+  @override
+  String toString() => r'voiceoverControllerProvider';
+}
+
+/// Drives voiceover permission, 3-2-1 countdown, muted preview playback,
+/// live mic amplitude metering, and undoable clip insertion (Phase 9).
+
+abstract class _$VoiceoverController extends $Notifier<VoiceoverState> {
+  late final _$args = ref.$arg as String;
+  String get projectId => _$args;
+
+  VoiceoverState build(String projectId);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<VoiceoverState, VoiceoverState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<VoiceoverState, VoiceoverState>,
+              VoiceoverState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
 }

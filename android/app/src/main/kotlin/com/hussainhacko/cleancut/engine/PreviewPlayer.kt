@@ -46,6 +46,7 @@ class PreviewPlayer(
     private var composed: ComposedPlan? = null
     private var currentPlan: CompositionPlan? = null
     private var structure: CompositionPlan? = null
+    private var previewMuted = false
     private var released = false
 
     /**
@@ -127,7 +128,7 @@ class PreviewPlayer(
             // (MultipleInputVideoGraph.redraw() is not implemented in Media3 1.11.1).
             builder.experimentalSetEnableReplayableCache(true)
         }
-        return builder.build()
+        return builder.build().also { it.volume = if (previewMuted) 0f else 1f }
     }
 
     private fun recreatePlayer(needsMultiInput: Boolean) {
@@ -296,6 +297,11 @@ class PreviewPlayer(
             return
         }
         player.seekTo(targetMs)
+    }
+
+    fun setPreviewMuted(muted: Boolean) {
+        previewMuted = muted
+        player.volume = if (muted) 0f else 1f
     }
 
     fun release() {

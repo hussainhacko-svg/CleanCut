@@ -47,6 +47,7 @@ class VideoEntryTest {
             background = backgroundSpec(),
             overlayTracks = overlays,
             textTracks = emptyList(),
+            audioTracks = emptyList(),
         ),
     )
 

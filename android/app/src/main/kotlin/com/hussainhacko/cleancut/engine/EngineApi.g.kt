@@ -872,6 +872,106 @@ data class TransitionSpec (
 }
 
 /**
+ * Linear audio gain at clip-relative timeline time [timeUs] (Phase 9).
+ *
+ * The engine interpolates linearly between consecutive samples. `gain` is in
+ * `0.0..2.0` (`1.0` = unity, `2.0` = +6 dB boost).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class VolumeSampleSpec (
+  val timeUs: Long,
+  val gain: Double
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): VolumeSampleSpec {
+      val timeUs = pigeonVar_list[0] as Long
+      val gain = pigeonVar_list[1] as Double
+      return VolumeSampleSpec(timeUs, gain)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      timeUs,
+      gain,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as VolumeSampleSpec
+    return EngineApiPigeonUtils.deepEquals(this.timeUs, other.timeUs) && EngineApiPigeonUtils.deepEquals(this.gain, other.gain)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.timeUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.gain)
+    return result
+  }
+  override fun toString(): String {
+    return "VolumeSampleSpec(timeUs=$timeUs, gain=$gain)"
+  }
+}
+
+/**
+ * Per-clip audio gain envelope and edge fades (Phase 9).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class AudioEnvelopeSpec (
+  /** At least one sample; one sample means a constant gain. */
+  val volumeSamples: List<VolumeSampleSpec>,
+  /** Effective equal-power fade-in duration at the start of the clip, in µs. */
+  val fadeInUs: Long,
+  /** Effective equal-power fade-out duration at the end of the clip, in µs. */
+  val fadeOutUs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): AudioEnvelopeSpec {
+      val volumeSamples = pigeonVar_list[0] as List<VolumeSampleSpec>
+      val fadeInUs = pigeonVar_list[1] as Long
+      val fadeOutUs = pigeonVar_list[2] as Long
+      return AudioEnvelopeSpec(volumeSamples, fadeInUs, fadeOutUs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      volumeSamples,
+      fadeInUs,
+      fadeOutUs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as AudioEnvelopeSpec
+    return EngineApiPigeonUtils.deepEquals(this.volumeSamples, other.volumeSamples) && EngineApiPigeonUtils.deepEquals(this.fadeInUs, other.fadeInUs) && EngineApiPigeonUtils.deepEquals(this.fadeOutUs, other.fadeOutUs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.volumeSamples)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.fadeInUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.fadeOutUs)
+    return result
+  }
+  override fun toString(): String {
+    return "AudioEnvelopeSpec(volumeSamples=$volumeSamples, fadeInUs=$fadeInUs, fadeOutUs=$fadeOutUs)"
+  }
+}
+
+/**
  * One clip of the main or an overlay sequence. Times are microseconds.
  *
  * Generated class from Pigeon that represents data sent in messages.
@@ -904,7 +1004,9 @@ data class ClipSpec (
   /** Optional transition into the next clip (null for a hard cut or last clip). */
   val transitionOut: TransitionSpec? = null,
   /** Whether this clip's audio track is muted. */
-  val muted: Boolean
+  val muted: Boolean,
+  /** Optional volume curve and fade-in / fade-out envelope (Phase 9). */
+  val audioEnvelope: AudioEnvelopeSpec? = null
 )
  {
   companion object {
@@ -920,7 +1022,8 @@ data class ClipSpec (
       val style = pigeonVar_list[8] as ClipStyleSpec
       val transitionOut = pigeonVar_list[9] as TransitionSpec?
       val muted = pigeonVar_list[10] as Boolean
-      return ClipSpec(uri, kind, sourceDurationUs, sourceInUs, sourceOutUs, speed, keepPitch, speedSteps, style, transitionOut, muted)
+      val audioEnvelope = pigeonVar_list[11] as AudioEnvelopeSpec?
+      return ClipSpec(uri, kind, sourceDurationUs, sourceInUs, sourceOutUs, speed, keepPitch, speedSteps, style, transitionOut, muted, audioEnvelope)
     }
   }
   fun toList(): List<Any?> {
@@ -936,6 +1039,7 @@ data class ClipSpec (
       style,
       transitionOut,
       muted,
+      audioEnvelope,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -946,7 +1050,7 @@ data class ClipSpec (
       return true
     }
     val other = other as ClipSpec
-    return EngineApiPigeonUtils.deepEquals(this.uri, other.uri) && EngineApiPigeonUtils.deepEquals(this.kind, other.kind) && EngineApiPigeonUtils.deepEquals(this.sourceDurationUs, other.sourceDurationUs) && EngineApiPigeonUtils.deepEquals(this.sourceInUs, other.sourceInUs) && EngineApiPigeonUtils.deepEquals(this.sourceOutUs, other.sourceOutUs) && EngineApiPigeonUtils.deepEquals(this.speed, other.speed) && EngineApiPigeonUtils.deepEquals(this.keepPitch, other.keepPitch) && EngineApiPigeonUtils.deepEquals(this.speedSteps, other.speedSteps) && EngineApiPigeonUtils.deepEquals(this.style, other.style) && EngineApiPigeonUtils.deepEquals(this.transitionOut, other.transitionOut) && EngineApiPigeonUtils.deepEquals(this.muted, other.muted)
+    return EngineApiPigeonUtils.deepEquals(this.uri, other.uri) && EngineApiPigeonUtils.deepEquals(this.kind, other.kind) && EngineApiPigeonUtils.deepEquals(this.sourceDurationUs, other.sourceDurationUs) && EngineApiPigeonUtils.deepEquals(this.sourceInUs, other.sourceInUs) && EngineApiPigeonUtils.deepEquals(this.sourceOutUs, other.sourceOutUs) && EngineApiPigeonUtils.deepEquals(this.speed, other.speed) && EngineApiPigeonUtils.deepEquals(this.keepPitch, other.keepPitch) && EngineApiPigeonUtils.deepEquals(this.speedSteps, other.speedSteps) && EngineApiPigeonUtils.deepEquals(this.style, other.style) && EngineApiPigeonUtils.deepEquals(this.transitionOut, other.transitionOut) && EngineApiPigeonUtils.deepEquals(this.muted, other.muted) && EngineApiPigeonUtils.deepEquals(this.audioEnvelope, other.audioEnvelope)
   }
 
   override fun hashCode(): Int {
@@ -962,10 +1066,138 @@ data class ClipSpec (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.style)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.transitionOut)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.muted)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.audioEnvelope)
     return result
   }
   override fun toString(): String {
-    return "ClipSpec(uri=$uri, kind=$kind, sourceDurationUs=$sourceDurationUs, sourceInUs=$sourceInUs, sourceOutUs=$sourceOutUs, speed=$speed, keepPitch=$keepPitch, speedSteps=$speedSteps, style=$style, transitionOut=$transitionOut, muted=$muted)"
+    return "ClipSpec(uri=$uri, kind=$kind, sourceDurationUs=$sourceDurationUs, sourceInUs=$sourceInUs, sourceOutUs=$sourceOutUs, speed=$speed, keepPitch=$keepPitch, speedSteps=$speedSteps, style=$style, transitionOut=$transitionOut, muted=$muted, audioEnvelope=$audioEnvelope)"
+  }
+}
+
+/**
+ * One audio clip placed on an audio track (Phase 9).
+ *
+ * [uri] may point to an audio file, a local voiceover file, or a video file
+ * (extracted zero-copy; the engine strips its video stream).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class AudioClipSpec (
+  /** Timeline start in microseconds. */
+  val startUs: Long,
+  /** Content or file URI of the source. */
+  val uri: String,
+  /** Full length of the source file in microseconds. */
+  val sourceDurationUs: Long,
+  /** Trim start within the source. */
+  val sourceInUs: Long,
+  /** Trim end within the source (exclusive). */
+  val sourceOutUs: Long,
+  /** Constant playback speed (0.1–10). */
+  val speed: Double,
+  /** Whether sped-up or slowed-down audio keeps its pitch. */
+  val keepPitch: Boolean,
+  /** Whether this audio clip is muted. */
+  val muted: Boolean,
+  /** Volume curve and fade-in / fade-out envelope. */
+  val envelope: AudioEnvelopeSpec
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): AudioClipSpec {
+      val startUs = pigeonVar_list[0] as Long
+      val uri = pigeonVar_list[1] as String
+      val sourceDurationUs = pigeonVar_list[2] as Long
+      val sourceInUs = pigeonVar_list[3] as Long
+      val sourceOutUs = pigeonVar_list[4] as Long
+      val speed = pigeonVar_list[5] as Double
+      val keepPitch = pigeonVar_list[6] as Boolean
+      val muted = pigeonVar_list[7] as Boolean
+      val envelope = pigeonVar_list[8] as AudioEnvelopeSpec
+      return AudioClipSpec(startUs, uri, sourceDurationUs, sourceInUs, sourceOutUs, speed, keepPitch, muted, envelope)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      startUs,
+      uri,
+      sourceDurationUs,
+      sourceInUs,
+      sourceOutUs,
+      speed,
+      keepPitch,
+      muted,
+      envelope,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as AudioClipSpec
+    return EngineApiPigeonUtils.deepEquals(this.startUs, other.startUs) && EngineApiPigeonUtils.deepEquals(this.uri, other.uri) && EngineApiPigeonUtils.deepEquals(this.sourceDurationUs, other.sourceDurationUs) && EngineApiPigeonUtils.deepEquals(this.sourceInUs, other.sourceInUs) && EngineApiPigeonUtils.deepEquals(this.sourceOutUs, other.sourceOutUs) && EngineApiPigeonUtils.deepEquals(this.speed, other.speed) && EngineApiPigeonUtils.deepEquals(this.keepPitch, other.keepPitch) && EngineApiPigeonUtils.deepEquals(this.muted, other.muted) && EngineApiPigeonUtils.deepEquals(this.envelope, other.envelope)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.startUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.uri)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.sourceDurationUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.sourceInUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.sourceOutUs)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.speed)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.keepPitch)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.muted)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.envelope)
+    return result
+  }
+  override fun toString(): String {
+    return "AudioClipSpec(startUs=$startUs, uri=$uri, sourceDurationUs=$sourceDurationUs, sourceInUs=$sourceInUs, sourceOutUs=$sourceOutUs, speed=$speed, keepPitch=$keepPitch, muted=$muted, envelope=$envelope)"
+  }
+}
+
+/**
+ * One audio track of non-overlapping placed audio clips (Phase 9).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class AudioTrackSpec (
+  /** Non-overlapping audio clips, sorted by start time. */
+  val clips: List<AudioClipSpec>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): AudioTrackSpec {
+      val clips = pigeonVar_list[0] as List<AudioClipSpec>
+      return AudioTrackSpec(clips)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      clips,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as AudioTrackSpec
+    return EngineApiPigeonUtils.deepEquals(this.clips, other.clips)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.clips)
+    return result
+  }
+  override fun toString(): String {
+    return "AudioTrackSpec(clips=$clips)"
   }
 }
 
@@ -1443,7 +1675,9 @@ data class CompositionSpec (
   /** Overlay (PiP) tracks, frontmost first (index 0 renders on top). */
   val overlayTracks: List<OverlayTrackSpec>,
   /** Text tracks, frontmost first (index 0 renders on top of all lower tracks). */
-  val textTracks: List<TextTrackSpec>
+  val textTracks: List<TextTrackSpec>,
+  /** Audio tracks played in parallel with visual tracks (Phase 9). */
+  val audioTracks: List<AudioTrackSpec>
 )
  {
   companion object {
@@ -1455,7 +1689,8 @@ data class CompositionSpec (
       val background = pigeonVar_list[4] as BackgroundSpec
       val overlayTracks = pigeonVar_list[5] as List<OverlayTrackSpec>
       val textTracks = pigeonVar_list[6] as List<TextTrackSpec>
-      return CompositionSpec(clips, canvasWidth, canvasHeight, frameRate, background, overlayTracks, textTracks)
+      val audioTracks = pigeonVar_list[7] as List<AudioTrackSpec>
+      return CompositionSpec(clips, canvasWidth, canvasHeight, frameRate, background, overlayTracks, textTracks, audioTracks)
     }
   }
   fun toList(): List<Any?> {
@@ -1467,6 +1702,7 @@ data class CompositionSpec (
       background,
       overlayTracks,
       textTracks,
+      audioTracks,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -1477,7 +1713,7 @@ data class CompositionSpec (
       return true
     }
     val other = other as CompositionSpec
-    return EngineApiPigeonUtils.deepEquals(this.clips, other.clips) && EngineApiPigeonUtils.deepEquals(this.canvasWidth, other.canvasWidth) && EngineApiPigeonUtils.deepEquals(this.canvasHeight, other.canvasHeight) && EngineApiPigeonUtils.deepEquals(this.frameRate, other.frameRate) && EngineApiPigeonUtils.deepEquals(this.background, other.background) && EngineApiPigeonUtils.deepEquals(this.overlayTracks, other.overlayTracks) && EngineApiPigeonUtils.deepEquals(this.textTracks, other.textTracks)
+    return EngineApiPigeonUtils.deepEquals(this.clips, other.clips) && EngineApiPigeonUtils.deepEquals(this.canvasWidth, other.canvasWidth) && EngineApiPigeonUtils.deepEquals(this.canvasHeight, other.canvasHeight) && EngineApiPigeonUtils.deepEquals(this.frameRate, other.frameRate) && EngineApiPigeonUtils.deepEquals(this.background, other.background) && EngineApiPigeonUtils.deepEquals(this.overlayTracks, other.overlayTracks) && EngineApiPigeonUtils.deepEquals(this.textTracks, other.textTracks) && EngineApiPigeonUtils.deepEquals(this.audioTracks, other.audioTracks)
   }
 
   override fun hashCode(): Int {
@@ -1489,10 +1725,11 @@ data class CompositionSpec (
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.background)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.overlayTracks)
     result = 31 * result + EngineApiPigeonUtils.deepHash(this.textTracks)
+    result = 31 * result + EngineApiPigeonUtils.deepHash(this.audioTracks)
     return result
   }
   override fun toString(): String {
-    return "CompositionSpec(clips=$clips, canvasWidth=$canvasWidth, canvasHeight=$canvasHeight, frameRate=$frameRate, background=$background, overlayTracks=$overlayTracks, textTracks=$textTracks)"
+    return "CompositionSpec(clips=$clips, canvasWidth=$canvasWidth, canvasHeight=$canvasHeight, frameRate=$frameRate, background=$background, overlayTracks=$overlayTracks, textTracks=$textTracks, audioTracks=$audioTracks)"
   }
 }
 
@@ -1688,55 +1925,75 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
       }
       145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          ClipSpec.fromList(it)
+          VolumeSampleSpec.fromList(it)
         }
       }
       146.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlacedClipSpec.fromList(it)
+          AudioEnvelopeSpec.fromList(it)
         }
       }
       147.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          OverlayTrackSpec.fromList(it)
+          ClipSpec.fromList(it)
         }
       }
       148.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextStrokeSpec.fromList(it)
+          AudioClipSpec.fromList(it)
         }
       }
       149.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextShadowSpec.fromList(it)
+          AudioTrackSpec.fromList(it)
         }
       }
       150.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextRevealSampleSpec.fromList(it)
+          PlacedClipSpec.fromList(it)
         }
       }
       151.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextClipSpec.fromList(it)
+          OverlayTrackSpec.fromList(it)
         }
       }
       152.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TextTrackSpec.fromList(it)
+          TextStrokeSpec.fromList(it)
         }
       }
       153.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          CompositionSpec.fromList(it)
+          TextShadowSpec.fromList(it)
         }
       }
       154.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlayerStateEvent.fromList(it)
+          TextRevealSampleSpec.fromList(it)
         }
       }
       155.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          TextClipSpec.fromList(it)
+        }
+      }
+      156.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          TextTrackSpec.fromList(it)
+        }
+      }
+      157.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          CompositionSpec.fromList(it)
+        }
+      }
+      158.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlayerStateEvent.fromList(it)
+        }
+      }
+      159.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           WaveformData.fromList(it)
         }
@@ -1810,48 +2067,64 @@ private open class EngineApiPigeonCodec : StandardMessageCodec() {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is ClipSpec -> {
+      is VolumeSampleSpec -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is PlacedClipSpec -> {
+      is AudioEnvelopeSpec -> {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is OverlayTrackSpec -> {
+      is ClipSpec -> {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is TextStrokeSpec -> {
+      is AudioClipSpec -> {
         stream.write(148)
         writeValue(stream, value.toList())
       }
-      is TextShadowSpec -> {
+      is AudioTrackSpec -> {
         stream.write(149)
         writeValue(stream, value.toList())
       }
-      is TextRevealSampleSpec -> {
+      is PlacedClipSpec -> {
         stream.write(150)
         writeValue(stream, value.toList())
       }
-      is TextClipSpec -> {
+      is OverlayTrackSpec -> {
         stream.write(151)
         writeValue(stream, value.toList())
       }
-      is TextTrackSpec -> {
+      is TextStrokeSpec -> {
         stream.write(152)
         writeValue(stream, value.toList())
       }
-      is CompositionSpec -> {
+      is TextShadowSpec -> {
         stream.write(153)
         writeValue(stream, value.toList())
       }
-      is PlayerStateEvent -> {
+      is TextRevealSampleSpec -> {
         stream.write(154)
         writeValue(stream, value.toList())
       }
-      is WaveformData -> {
+      is TextClipSpec -> {
         stream.write(155)
+        writeValue(stream, value.toList())
+      }
+      is TextTrackSpec -> {
+        stream.write(156)
+        writeValue(stream, value.toList())
+      }
+      is CompositionSpec -> {
+        stream.write(157)
+        writeValue(stream, value.toList())
+      }
+      is PlayerStateEvent -> {
+        stream.write(158)
+        writeValue(stream, value.toList())
+      }
+      is WaveformData -> {
+        stream.write(159)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1873,6 +2146,12 @@ interface EngineHostApi {
   fun pause()
   /** Seeks exactly to [positionUs] (frame-accurate). */
   fun seekTo(positionUs: Long)
+  /**
+   * Temporarily mutes or unmutes preview audio output without rebuilding the
+   * composition (used during voiceover recording so speaker playback does not
+   * bleed into the microphone).
+   */
+  fun setPreviewMuted(muted: Boolean)
   /**
    * Releases the player and the texture, if [textureId] is still the
    * current preview (a newer preview is left alone).
@@ -1978,6 +2257,24 @@ interface EngineHostApi {
             val positionUsArg = args[0] as Long
             val wrapped: List<Any?> = try {
               api.seekTo(positionUsArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              EngineApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.cleancut.EngineHostApi.setPreviewMuted$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val mutedArg = args[0] as Boolean
+            val wrapped: List<Any?> = try {
+              api.setPreviewMuted(mutedArg)
               listOf(null)
             } catch (exception: Throwable) {
               EngineApiPigeonUtils.wrapError(exception)

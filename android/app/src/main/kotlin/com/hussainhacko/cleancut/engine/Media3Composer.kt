@@ -7,8 +7,6 @@ import androidx.media3.common.OverlaySettings
 import androidx.media3.common.SpeedParameters
 import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.DefaultGainProvider
-import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
@@ -17,7 +15,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 
-/** A built composition plus the handles that change its looks without a rebuild. */
+/** A built composition plus the handles that change its looks and audio without a rebuild. */
 class ComposedPlan(
     val composition: Composition,
     /** One per main-track plan item, in order. */
@@ -27,20 +25,45 @@ class ComposedPlan(
     val overlayLooks: List<List<LiveClipLook>> = emptyList(),
     /** Composition-wide live text tracks. */
     val texts: LiveTextLayers = LiveTextLayers(),
+    /** Live audio envelopes for main-track items. */
+    val mainAudio: List<LiveAudioEnvelope> = emptyList(),
+    /** Live audio envelopes for overlay-track items. */
+    val overlayAudio: List<List<LiveAudioEnvelope>> = emptyList(),
+    /** Live audio envelopes for audio-track items. */
+    val audioTrackEnvelopes: List<List<LiveAudioEnvelope>> = emptyList(),
 ) {
     /**
-     * Swaps in the looks, transition types, and text tracks of [plan], which must have the same
-     * structure (see [CompositionPlan.structureKey]) as the plan this was built from.
+     * Swaps in the looks, transition types, text tracks, and audio envelopes of [plan], which
+     * must have the same structure (see [CompositionPlan.structureKey]) as the plan this was
+     * built from.
      */
     fun updateLooks(plan: CompositionPlan) {
         background.background = plan.background
         plan.items.forEachIndexed { i, item ->
             looks[i].style = item.style
             looks[i].transitions = plan.clipTransitionsFor(i)
+            mainAudio.getOrNull(i)?.let { live ->
+                live.envelope = item.audioEnvelope
+                live.clipDurationUs = item.timelineDurationUs
+                live.inCrossfadeUs = plan.overlapBefore(i)
+                live.outCrossfadeUs = plan.overlapAfter(i)
+            }
         }
         plan.overlayTracks.forEachIndexed { t, track ->
             track.items.forEachIndexed { i, placed ->
                 overlayLooks[t][i].style = placed.item.style
+                overlayAudio.getOrNull(t)?.getOrNull(i)?.let { live ->
+                    live.envelope = placed.item.audioEnvelope
+                    live.clipDurationUs = placed.item.timelineDurationUs
+                }
+            }
+        }
+        plan.audioTracks.forEachIndexed { t, track ->
+            track.items.forEachIndexed { i, clip ->
+                audioTrackEnvelopes.getOrNull(t)?.getOrNull(i)?.let { live ->
+                    live.envelope = clip.envelope
+                    live.clipDurationUs = clip.timelineDurationUs
+                }
             }
         }
         texts.tracks = plan.textTracks
@@ -66,16 +89,41 @@ object Media3Composer {
         val looks = plan.items.mapIndexed { i, item ->
             LiveClipLook(item.style, starts[i], plan.clipTransitionsFor(i))
         }
+        val mainAudio = plan.items.mapIndexed { i, item ->
+            LiveAudioEnvelope(
+                envelope = item.audioEnvelope,
+                clipDurationUs = item.timelineDurationUs,
+                inCrossfadeUs = plan.overlapBefore(i),
+                outCrossfadeUs = plan.overlapAfter(i),
+            )
+        }
         val overlayLooks = plan.overlayTracks.map { track ->
             track.items.map { placed ->
                 LiveClipLook(placed.item.style, placed.startUs)
+            }
+        }
+        val overlayAudio = plan.overlayTracks.map { track ->
+            track.items.map { placed ->
+                LiveAudioEnvelope(
+                    envelope = placed.item.audioEnvelope,
+                    clipDurationUs = placed.item.timelineDurationUs,
+                )
+            }
+        }
+        val audioTrackEnvelopes = plan.audioTracks.map { track ->
+            track.items.map { clip ->
+                LiveAudioEnvelope(
+                    envelope = clip.envelope,
+                    clipDurationUs = clip.timelineDurationUs,
+                )
             }
         }
 
         if (!plan.isMultiSequence) {
             val items = plan.items.mapIndexed { i, item ->
                 val render = ClipRenderEffect(looks[i], background, plan.width, plan.height)
-                editedItem(item, plan.frameRate, render, audioProcessors = emptyList())
+                val audio = if (item.isImage || item.muted) emptyList() else listOf(AudioEnvelopeProcessor(mainAudio[i]))
+                editedItem(item, plan.frameRate, render, audioProcessors = audio)
             }.toMutableList()
             if (plan.trailingBlankUs > 0L && blankFrameUri != null) {
                 items.add(
@@ -90,15 +138,24 @@ object Media3Composer {
                     ),
                 )
             }
-            require(items.isNotEmpty()) { "Text-only composition requires a blankFrameUri" }
-            // Single-sequence fast path: stills/muted clips padded with silence so audio stays aligned.
-            val sequence = EditedMediaItemSequence.Builder(items)
+            require(items.isNotEmpty()) { "Composition without visual clips requires a blankFrameUri" }
+            // Single-video-sequence fast path: stills/muted clips padded with silence so audio stays aligned.
+            val videoSeq = EditedMediaItemSequence.Builder(items)
                 .experimentalSetForceAudioTrack(plan.needsSilentAudio)
                 .build()
-            val composition = Composition.Builder(sequence)
+            val sequences = mutableListOf(videoSeq)
+            appendAudioSequences(sequences, plan, audioTrackEnvelopes)
+            val composition = Composition.Builder(sequences)
                 .setEffects(compositionEffects)
                 .build()
-            return ComposedPlan(composition, looks, background, texts = liveTexts)
+            return ComposedPlan(
+                composition = composition,
+                looks = looks,
+                background = background,
+                texts = liveTexts,
+                mainAudio = mainAudio,
+                audioTrackEnvelopes = audioTrackEnvelopes,
+            )
         }
 
         val sequences = mutableListOf<EditedMediaItemSequence>()
@@ -125,8 +182,13 @@ object Media3Composer {
                             isOverlay = true,
                             overlayDrawsBackgroundAt = { timeUs -> plan.overlayDrawsBackgroundAt(t, timeUs) },
                         )
+                        val audio = if (placed.item.isImage || placed.item.muted) {
+                            emptyList()
+                        } else {
+                            listOf(AudioEnvelopeProcessor(overlayAudio[t][i]))
+                        }
                         builder.addItem(
-                            editedItem(placed.item, plan.frameRate, render, audioProcessors = emptyList()),
+                            editedItem(placed.item, plan.frameRate, render, audioProcessors = audio),
                         )
                     }
                 }
@@ -151,11 +213,11 @@ object Media3Composer {
                                 val i = segment.itemIndex
                                 val item = plan.items[i]
                                 val render = ClipRenderEffect(looks[i], background, plan.width, plan.height)
-                                val audio = audioCrossfadeProcessors(
-                                    item,
-                                    inOverlapUs = plan.overlapBefore(i),
-                                    outOverlapUs = plan.overlapAfter(i),
-                                )
+                                val audio = if (item.isImage || item.muted) {
+                                    emptyList()
+                                } else {
+                                    listOf(AudioEnvelopeProcessor(mainAudio[i]))
+                                }
                                 builder.addItem(editedItem(item, plan.frameRate, render, audio))
                             }
                         }
@@ -171,8 +233,13 @@ object Media3Composer {
                             val i = segment.itemIndex
                             val item = plan.items[i]
                             val render = ClipRenderEffect(looks[i], background, plan.width, plan.height)
+                            val audio = if (item.isImage || item.muted) {
+                                emptyList()
+                            } else {
+                                listOf(AudioEnvelopeProcessor(mainAudio[i]))
+                            }
                             builder.addItem(
-                                editedItem(item, plan.frameRate, render, audioProcessors = emptyList()),
+                                editedItem(item, plan.frameRate, render, audioProcessors = audio),
                             )
                         }
                     }
@@ -200,11 +267,69 @@ object Media3Composer {
             sequences.add(builder.build())
         }
 
+        appendAudioSequences(sequences, plan, audioTrackEnvelopes)
+
         val composition = Composition.Builder(sequences)
             .setVideoCompositorSettings(CompositionCompositorSettings(plan))
             .setEffects(compositionEffects)
             .build()
-        return ComposedPlan(composition, looks, background, overlayLooks, liveTexts)
+        return ComposedPlan(
+            composition = composition,
+            looks = looks,
+            background = background,
+            overlayLooks = overlayLooks,
+            texts = liveTexts,
+            mainAudio = mainAudio,
+            overlayAudio = overlayAudio,
+            audioTrackEnvelopes = audioTrackEnvelopes,
+        )
+    }
+
+    /** Appends one audio-only [EditedMediaItemSequence] per non-empty audio track. */
+    private fun appendAudioSequences(
+        sequences: MutableList<EditedMediaItemSequence>,
+        plan: CompositionPlan,
+        envelopes: List<List<LiveAudioEnvelope>>,
+    ) {
+        plan.audioTracks.forEachIndexed { t, track ->
+            if (track.items.isEmpty()) return@forEachIndexed
+            val builder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+            for (segment in track.segments(plan.durationUs)) {
+                when (segment) {
+                    is LaneSegment.Gap -> builder.addGap(segment.durationUs)
+                    is LaneSegment.Clip -> {
+                        val i = segment.itemIndex
+                        val clip = track.items[i]
+                        builder.addItem(editedAudioItem(clip, envelopes[t][i]))
+                    }
+                }
+            }
+            sequences.add(builder.build())
+        }
+    }
+
+    private fun editedAudioItem(
+        clip: PlannedAudioClip,
+        liveEnvelope: LiveAudioEnvelope,
+    ): EditedMediaItem {
+        val media = MediaItem.Builder().setUri(clip.uri)
+            .setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionUs(clip.clipStartUs)
+                    .setEndPositionUs(clip.clipEndUs)
+                    .build(),
+            )
+        clip.mimeType?.let(media::setMimeType)
+        return EditedMediaItem.Builder(media.build())
+            .setDurationUs(clip.sourceDurationUs)
+            .setRemoveVideo(true)
+            .apply {
+                if (clip.hasSpeedChange) {
+                    setSpeed(SpeedParameters(ConstantSpeedProvider(clip.speed), clip.keepPitch))
+                }
+            }
+            .setEffects(Effects(listOf(AudioEnvelopeProcessor(liveEnvelope)), emptyList()))
+            .build()
     }
 
     /** Still item with 0 opacity so [ClipRenderEffect] paints only the canvas background. */
@@ -263,23 +388,7 @@ object Media3Composer {
             .build()
     }
 
-    /** Equal-power audio fade-in / fade-out across transition overlaps on a video clip. */
-    private fun audioCrossfadeProcessors(
-        item: PlannedItem,
-        inOverlapUs: Long,
-        outOverlapUs: Long,
-    ): List<AudioProcessor> {
-        if (item.isImage || item.muted || (inOverlapUs <= 1L && outOverlapUs <= 1L)) return emptyList()
-        val builder = DefaultGainProvider.Builder(1.0f)
-        if (inOverlapUs > 1L) {
-            builder.addFadeAt(0L, inOverlapUs, DefaultGainProvider.FADE_IN_EQUAL_POWER)
-        }
-        if (outOverlapUs > 1L) {
-            val fadeOutStart = (item.timelineDurationUs - outOverlapUs).coerceAtLeast(0L)
-            builder.addFadeAt(fadeOutStart, outOverlapUs, DefaultGainProvider.FADE_OUT_EQUAL_POWER)
-        }
-        return listOf(GainProcessor(builder.build()))
-    }
+    /** Equal-power audio fade-in / fade-out is handled inside [AudioEnvelopeProcessor]. */
 }
 
 /**
@@ -312,4 +421,11 @@ internal class ItemSpeedProvider(private val item: PlannedItem) : SpeedProvider 
 
     override fun getNextSpeedChangeTimeUs(timeUs: Long): Long =
         item.nextSpeedChangeUs(timeUs) ?: C.TIME_UNSET
+}
+
+/** Constant-speed provider for audio-track clips. */
+internal class ConstantSpeedProvider(private val speed: Float) : SpeedProvider {
+    override fun getSpeed(timeUs: Long): Float = speed
+
+    override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
 }

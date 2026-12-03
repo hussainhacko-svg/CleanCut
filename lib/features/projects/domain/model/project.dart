@@ -44,7 +44,10 @@ abstract class Project with _$Project {
   /// 9: text styles may have `gradient`, `strokes`, `shadows` and
   ///    `background` (Phase 8B).
   /// 10: text clips may have an `animation` (In / Out / Loop, Phase 8C).
-  static const int currentSchemaVersion = 10;
+  /// 11: `volume` becomes keyframable (`Animatable<double>`); clips gain
+  ///     `fadeInUs` / `fadeOutUs`; `audioClip` gains `keepPitch` / `muted`;
+  ///     `mainTrack` gains `muted` (Phase 9).
+  static const int currentSchemaVersion = 11;
 
   /// Length of the whole edit: the end of the latest track.
   int get durationUs {

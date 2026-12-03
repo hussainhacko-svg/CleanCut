@@ -105,6 +105,10 @@ const Map<int, JsonMigration> projectMigrations = {
   // 9 -> 10: text clips gained `animation` (default none), so v9 files need
   // no change.
   9: _addTextAnimation,
+  // 10 -> 11: clip/audio `volume` became `Animatable<double>`, clips gained
+  // `fadeInUs`/`fadeOutUs`, audio clips gained `keepPitch`/`muted`, and
+  // `mainTrack` gained `muted`.
+  10: _addAudioEnvelope,
 };
 
 Map<String, dynamic> _addSpeedCurves(Map<String, dynamic> json) => json;
@@ -122,6 +126,65 @@ Map<String, dynamic> _addTextTracks(Map<String, dynamic> json) => json;
 Map<String, dynamic> _addTextEffects(Map<String, dynamic> json) => json;
 
 Map<String, dynamic> _addTextAnimation(Map<String, dynamic> json) => json;
+
+Map<String, dynamic> _addAudioEnvelope(Map<String, dynamic> json) {
+  Map<String, dynamic> migrateClip(Map<String, dynamic> clip) {
+    final vol = clip['volume'];
+    if (vol is num) {
+      return {
+        ...clip,
+        'volume': {'value': vol.toDouble()},
+      };
+    }
+    return clip;
+  }
+
+  List<dynamic>? migratePlacedTrackList(Object? rawTracks) {
+    if (rawTracks is! List) return null;
+    return [
+      for (final track in rawTracks)
+        if (track is Map<String, dynamic>)
+          {
+            ...track,
+            if (track['items'] is List)
+              'items': [
+                for (final item in track['items'] as List)
+                  if (item is Map<String, dynamic> &&
+                      item['clip'] is Map<String, dynamic>)
+                    {
+                      ...item,
+                      'clip': migrateClip(item['clip'] as Map<String, dynamic>),
+                    }
+                  else
+                    item,
+              ],
+          }
+        else
+          track,
+    ];
+  }
+
+  final main = json['mainTrack'];
+  final migratedMain = main is Map<String, dynamic> && main['clips'] is List
+      ? {
+          ...main,
+          'clips': [
+            for (final c in main['clips'] as List)
+              if (c is Map<String, dynamic>) migrateClip(c) else c,
+          ],
+        }
+      : main;
+
+  final migratedOverlays = migratePlacedTrackList(json['overlayTracks']);
+  final migratedAudio = migratePlacedTrackList(json['audioTracks']);
+
+  return {
+    ...json,
+    'mainTrack': ?migratedMain,
+    'overlayTracks': ?migratedOverlays,
+    'audioTracks': ?migratedAudio,
+  };
+}
 
 Map<String, dynamic> _canvasBackground(Map<String, dynamic> json) {
   final canvas = json['canvas'];

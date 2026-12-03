@@ -5,6 +5,7 @@ import 'dart:ui' as ui show Clip;
 import 'package:cleancut/app/l10n/gen/app_localizations.dart';
 import 'package:cleancut/core/theme/app_tokens.dart';
 import 'package:cleancut/core/widgets/app_icon.dart';
+import 'package:cleancut/features/projects/domain/commands/audio_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/clip_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/overlay_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/project_commands.dart';
@@ -29,6 +30,7 @@ import 'package:cleancut/features/projects/domain/model/text_clip.dart';
 import 'package:cleancut/features/projects/domain/model/text_font.dart';
 import 'package:cleancut/features/projects/domain/model/text_style_preset.dart';
 import 'package:cleancut/features/projects/domain/project_repository.dart';
+import 'package:cleancut/features/projects/domain/timeline/audio_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/clip_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/text_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/timeline_selection.dart';
@@ -49,6 +51,8 @@ import 'package:cleancut/features/projects/presentation/editor/panels/text_anima
 import 'package:cleancut/features/projects/presentation/editor/panels/text_style_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/transform_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/panels/transition_panel.dart';
+import 'package:cleancut/features/projects/presentation/editor/panels/voiceover_panel.dart';
+import 'package:cleancut/features/projects/presentation/editor/panels/volume_panel.dart';
 import 'package:cleancut/features/projects/presentation/editor/timeline/timeline_view.dart';
 import 'package:cleancut/features/projects/presentation/editor/tool_dock.dart';
 import 'package:cleancut/features/projects/presentation/playback/playback_controller.dart';
@@ -56,7 +60,7 @@ import 'package:cleancut/features/projects/presentation/playback/preview_widgets
 import 'package:cleancut/features/projects/presentation/project_providers.dart';
 import 'package:cleancut/features/projects/presentation/project_session.dart';
 import 'package:cleancut/features/projects/presentation/text_preset_providers.dart';
-import 'package:flutter/material.dart' hide TransformProperty;
+import 'package:flutter/material.dart' hide Animatable, TransformProperty;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -110,6 +114,11 @@ class ProjectScreen extends ConsumerWidget {
         final panel = openToolPanelProvider(projectId);
         final open = ref.read(panel);
         if (open != null) {
+          if (open == ToolPanelKind.voiceover) {
+            await ref
+                .read(voiceoverControllerProvider(projectId).notifier)
+                .cancel();
+          }
           if (open == ToolPanelKind.transition) {
             ref
                 .read(timelineSelectionControllerProvider(projectId).notifier)
@@ -312,7 +321,8 @@ class _Editor extends ConsumerWidget {
           DockTool.adjust ||
           DockTool.blur ||
           DockTool.mask ||
-          DockTool.animation:
+          DockTool.animation ||
+          DockTool.volume:
         final selection = ref.read(
           timelineSelectionControllerProvider(projectId),
         );
@@ -321,21 +331,212 @@ class _Editor extends ConsumerWidget {
           _onTextTool(ref, messenger, l10n, tool, textLoc);
           return;
         }
+        final audioLoc = locateAudioSelection(project, selection);
+        if (audioLoc != null) {
+          _onAudioTool(ref, messenger, l10n, tool, audioLoc);
+          return;
+        }
         final loc = locateSelection(project, selection);
-        // Audio clips get their tools in Phase 9.
         if (loc == null) {
           _soon(messenger, l10n);
           return;
         }
         _onClipTool(ref, messenger, l10n, tool, loc.clip.id);
+      case DockTool.music:
+        await _onMusicTool(context, ref, messenger, l10n);
+      case DockTool.voice:
+        ref
+            .read(openToolPanelProvider(projectId).notifier)
+            .open(ToolPanelKind.voiceover);
       case DockTool.ratio:
         ref
             .read(openToolPanelProvider(projectId).notifier)
             .open(ToolPanelKind.ratio);
-      case DockTool.music ||
-          DockTool.voice ||
-          DockTool.effect ||
-          DockTool.volume:
+      case DockTool.effect:
+        _soon(messenger, l10n);
+    }
+  }
+
+  /// Opens the Add audio sheet: import audio files via SAF, or pick a video
+  /// from the gallery to use its audio track zero-copy.
+  Future<void> _onMusicTool(
+    BuildContext context,
+    WidgetRef ref,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+  ) async {
+    final choice = await showModalBottomSheet<_MusicSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final sheetL10n = AppLocalizations.of(sheetContext);
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 8),
+                  child: Text(
+                    sheetL10n.musicAddTitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontVariations: const [FontVariation.weight(700)],
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const AppIcon(AppIcons.dockMusic, size: 22),
+                  title: Text(sheetL10n.musicFromDevice),
+                  subtitle: Text(sheetL10n.musicFromDeviceSubtitle),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_MusicSource.device),
+                ),
+                ListTile(
+                  leading: const AppIcon(AppIcons.film, size: 22),
+                  title: Text(sheetL10n.musicExtractFromVideo),
+                  subtitle: Text(sheetL10n.musicExtractFromVideoSubtitle),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_MusicSource.extractVideo),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (choice == null || !context.mounted) return;
+
+    final List<MediaRef> picked;
+    try {
+      if (choice == _MusicSource.device) {
+        picked = await ref.read(mediaPickerProvider).pickAudio();
+      } else {
+        final video = await ref.read(mediaPickerProvider).pickVideo();
+        if (video == null || !context.mounted) return;
+        // Verify the picked video actually has an audio track before adding.
+        final wave = await ref
+            .read(mediaEngineProvider)
+            .waveform(video.uri, peaksPerSecond: 10);
+        if (!context.mounted) return;
+        if (wave == null) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(l10n.audioVideoNoTrack)));
+          return;
+        }
+        picked = [video];
+      }
+    } on PlatformException {
+      if (context.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.mediaPickerFailed)));
+      }
+      return;
+    }
+    if (picked.isEmpty || !context.mounted) return;
+
+    final idGen = ref.read(idGeneratorProvider);
+    String? firstClipId;
+    String nextClipId() {
+      final id = idGen();
+      firstClipId ??= id;
+      return id;
+    }
+
+    final atUs = ref.read(playbackPositionProvider(projectId));
+    ref.read(projectSessionProvider(projectId).notifier)
+      ..apply(
+        AddAudioClipsCommand(
+          picked,
+          atUs: atUs,
+          newId: nextClipId,
+          newTrackId: idGen,
+        ),
+      )
+      ..seal();
+    final updated = ref
+        .read(projectSessionProvider(projectId))
+        .value
+        ?.history
+        .present;
+    if (updated != null && firstClipId != null) {
+      final loc = locateAudioClip(updated, firstClipId!);
+      if (loc != null) {
+        ref
+            .read(timelineSelectionControllerProvider(projectId).notifier)
+            .select(
+              AudioSelection(trackId: loc.track.id, clipId: firstClipId!),
+            );
+      }
+    }
+  }
+
+  /// Tools that act on the selected audio clip [loc].
+  void _onAudioTool(
+    WidgetRef ref,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+    DockTool tool,
+    AudioClipLocation loc,
+  ) {
+    final session = ref.read(projectSessionProvider(projectId).notifier);
+    final idGen = ref.read(idGeneratorProvider);
+    switch (tool) {
+      case DockTool.split:
+        final timeUs = ref.read(playbackPositionProvider(projectId));
+        if (!canSplitAudioAt(project, loc.clip.id, timeUs)) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(l10n.audioSplitOutside)));
+          return;
+        }
+        session
+          ..apply(
+            SplitAudioClipCommand(loc.clip.id, timeUs: timeUs, newId: idGen),
+          )
+          ..seal();
+      case DockTool.duplicate:
+        final copyId = idGen();
+        session
+          ..apply(
+            DuplicateAudioClipCommand(
+              loc.clip.id,
+              newId: () => copyId,
+              newTrackId: idGen,
+            ),
+          )
+          ..seal();
+        final updated = ref
+            .read(projectSessionProvider(projectId))
+            .value
+            ?.history
+            .present;
+        final copyLoc = updated == null
+            ? null
+            : locateAudioClip(updated, copyId);
+        if (copyLoc != null) {
+          ref
+              .read(timelineSelectionControllerProvider(projectId).notifier)
+              .select(
+                AudioSelection(trackId: copyLoc.track.id, clipId: copyId),
+              );
+        }
+      case DockTool.volume:
+        ref
+            .read(openToolPanelProvider(projectId).notifier)
+            .open(ToolPanelKind.volume);
+      case DockTool.speed:
+        ref
+            .read(openToolPanelProvider(projectId).notifier)
+            .open(ToolPanelKind.speed);
+      case DockTool.delete:
+        session
+          ..apply(DeleteAudioClipCommand(loc.clip.id))
+          ..seal();
+      case _:
         _soon(messenger, l10n);
     }
   }
@@ -515,6 +716,10 @@ class _Editor extends ConsumerWidget {
         ref
             .read(openToolPanelProvider(projectId).notifier)
             .open(ToolPanelKind.animation);
+      case DockTool.volume:
+        ref
+            .read(openToolPanelProvider(projectId).notifier)
+            .open(ToolPanelKind.volume);
       // Only clip tools are routed here.
       case _:
         _soon(messenger, l10n);
@@ -544,6 +749,9 @@ class _Editor extends ConsumerWidget {
     if (kind == ToolPanelKind.ratio) {
       return _ProjectRatioPanel(projectId: projectId, project: project);
     }
+    if (kind == ToolPanelKind.voiceover) {
+      return _VoiceoverPanelHost(projectId: projectId);
+    }
     if (kind == ToolPanelKind.transition) {
       if (selection is! TransitionSelection) return null;
       return _BoundaryTransitionPanel(
@@ -566,6 +774,29 @@ class _Editor extends ConsumerWidget {
         clipStartUs: textLoc.startUs,
         keyframeToleranceUs: keyframeToleranceUs(project),
       );
+    }
+    final audioLoc = locateAudioSelection(project, selection);
+    if (audioLoc != null) {
+      return switch (kind) {
+        ToolPanelKind.volume => _ClipVolumePanel(
+          projectId: projectId,
+          clipId: audioLoc.clip.id,
+          clipStartUs: audioLoc.startUs,
+          clipDurationUs: audioLoc.clip.durationUs,
+          hasAudio: true,
+          canExtract: false,
+          volume: audioLoc.clip.volume,
+          muted: audioLoc.clip.muted,
+          fadeInUs: audioLoc.clip.fadeInUs,
+          fadeOutUs: audioLoc.clip.fadeOutUs,
+          keyframeToleranceUs: keyframeToleranceUs(project),
+        ),
+        ToolPanelKind.speed => _AudioSpeedPanel(
+          projectId: projectId,
+          clip: audioLoc.clip,
+        ),
+        _ => null,
+      };
     }
     final loc = locateSelection(project, selection);
     if (loc == null) return null;
@@ -615,10 +846,24 @@ class _Editor extends ConsumerWidget {
         clip: clip,
         clipStartUs: clipStartUs,
       ),
+      ToolPanelKind.volume => _ClipVolumePanel(
+        projectId: projectId,
+        clipId: clip.id,
+        clipStartUs: clipStartUs,
+        clipDurationUs: clip.durationUs,
+        hasAudio: clip.media.kind == MediaKind.video,
+        canExtract: clip.media.kind == MediaKind.video,
+        volume: clip.volume,
+        muted: clip.muted,
+        fadeInUs: clip.fadeInUs,
+        fadeOutUs: clip.fadeOutUs,
+        keyframeToleranceUs: keyframeToleranceUs(project),
+      ),
       ToolPanelKind.ratio ||
       ToolPanelKind.transition ||
       ToolPanelKind.textStyle ||
-      ToolPanelKind.textAnimation => const SizedBox.shrink(),
+      ToolPanelKind.textAnimation ||
+      ToolPanelKind.voiceover => const SizedBox.shrink(),
     };
   }
 
@@ -2479,6 +2724,287 @@ class _TextTransformGizmoState extends ConsumerState<_TextTransformGizmo> {
       onChangeEnd: () {
         if (mounted) setState(() => _gestureAtUs = null);
         session.seal();
+      },
+    );
+  }
+}
+
+enum _MusicSource { device, extractVideo }
+
+/// [VolumePanel] bound to a main video clip, overlay video clip, or audio clip
+/// (Phase 9).
+class _ClipVolumePanel extends ConsumerStatefulWidget {
+  const new({
+    required this.projectId,
+    required this.clipId,
+    required this.clipStartUs,
+    required this.clipDurationUs,
+    required this.hasAudio,
+    required this.canExtract,
+    required this.volume,
+    required this.muted,
+    required this.fadeInUs,
+    required this.fadeOutUs,
+    required this.keyframeToleranceUs,
+  });
+
+  final String projectId;
+  final String clipId;
+  final int clipStartUs;
+  final int clipDurationUs;
+  final bool hasAudio;
+  final bool canExtract;
+  final Animatable<double> volume;
+  final bool muted;
+  final int fadeInUs;
+  final int fadeOutUs;
+  final int keyframeToleranceUs;
+
+  @override
+  ConsumerState<_ClipVolumePanel> createState() => _ClipVolumePanelState();
+}
+
+class _ClipVolumePanelState extends ConsumerState<_ClipVolumePanel> {
+  int? _dragAtUs;
+
+  @override
+  void didUpdateWidget(_ClipVolumePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.clipId != oldWidget.clipId) _dragAtUs = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final session = ref.read(projectSessionProvider(widget.projectId).notifier);
+    final positionProvider = playbackPositionProvider(widget.projectId);
+    final toleranceUs = widget.keyframeToleranceUs;
+    final dragAt = _dragAtUs;
+
+    int currentAtUs() => (ref.read(positionProvider) - widget.clipStartUs)
+        .clamp(0, widget.clipDurationUs);
+
+    final (currentVol, keyframeActive) = ref.watch(
+      positionProvider.select((positionUs) {
+        final at = (dragAt ?? positionUs - widget.clipStartUs).clamp(
+          0,
+          widget.clipDurationUs,
+        );
+        return (
+          widget.volume.valueAt(at, lerpDouble),
+          widget.volume.keyframeNear(at, toleranceUs: toleranceUs) != null,
+        );
+      }),
+    );
+
+    final isDefault =
+        widget.volume == const Animatable<double>.constant(1) &&
+        !widget.muted &&
+        widget.fadeInUs == 0 &&
+        widget.fadeOutUs == 0;
+
+    void setVolume(double value, {required bool coalesce}) {
+      final at = coalesce ? (_dragAtUs ??= currentAtUs()) : currentAtUs();
+      final updated = widget.volume.withValueAt(
+        at,
+        value,
+        toleranceUs: toleranceUs,
+      );
+      session.apply(
+        SetClipAudioCommand(widget.clipId, volume: updated, coalesce: coalesce),
+      );
+      if (!coalesce) session.seal();
+    }
+
+    return VolumePanel(
+      hasAudio: widget.hasAudio,
+      volume: currentVol,
+      muted: widget.muted,
+      fadeInUs: widget.fadeInUs,
+      fadeOutUs: widget.fadeOutUs,
+      clipDurationUs: widget.clipDurationUs,
+      animated: widget.volume.isAnimated,
+      keyframeActive: keyframeActive,
+      onToggleKeyframe: () {
+        final at = currentAtUs();
+        final toggled = widget.volume.toggledKeyframeAt(
+          at,
+          lerpDouble,
+          toleranceUs: toleranceUs,
+        );
+        session
+          ..apply(
+            SetClipAudioCommand(
+              widget.clipId,
+              volume: toggled,
+              coalesce: false,
+            ),
+          )
+          ..seal();
+      },
+      onVolumeDrag: (v) => setVolume(v, coalesce: true),
+      onVolumeDragEnd: () {
+        if (mounted) setState(() => _dragAtUs = null);
+        session.seal();
+      },
+      onVolumeSet: (v) => setVolume(v, coalesce: false),
+      onMutedChanged: (m) => session
+        ..apply(SetClipAudioCommand(widget.clipId, muted: m, coalesce: false))
+        ..seal(),
+      onFadeInDrag: (us) =>
+          session.apply(SetClipAudioCommand(widget.clipId, fadeInUs: us)),
+      onFadeInDragEnd: session.seal,
+      onFadeInSet: (us) => session
+        ..apply(
+          SetClipAudioCommand(widget.clipId, fadeInUs: us, coalesce: false),
+        )
+        ..seal(),
+      onFadeOutDrag: (us) =>
+          session.apply(SetClipAudioCommand(widget.clipId, fadeOutUs: us)),
+      onFadeOutDragEnd: session.seal,
+      onFadeOutSet: (us) => session
+        ..apply(
+          SetClipAudioCommand(widget.clipId, fadeOutUs: us, coalesce: false),
+        )
+        ..seal(),
+      onExtractAudio: widget.canExtract
+          ? () {
+              final idGen = ref.read(idGeneratorProvider);
+              final audioId = idGen();
+              session
+                ..apply(
+                  ExtractAudioCommand(
+                    widget.clipId,
+                    newId: () => audioId,
+                    newTrackId: idGen,
+                  ),
+                )
+                ..seal();
+              final updated = ref
+                  .read(projectSessionProvider(widget.projectId))
+                  .value
+                  ?.history
+                  .present;
+              final audioLoc = updated == null
+                  ? null
+                  : locateAudioClip(updated, audioId);
+              if (audioLoc != null) {
+                ref
+                    .read(
+                      timelineSelectionControllerProvider(widget.projectId)
+                          .notifier,
+                    )
+                    .select(
+                      AudioSelection(
+                        trackId: audioLoc.track.id,
+                        clipId: audioId,
+                      ),
+                    );
+              }
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(l10n.volumeExtracted)));
+            }
+          : null,
+      onReset: isDefault
+          ? null
+          : () => session
+              ..apply(
+                SetClipAudioCommand(
+                  widget.clipId,
+                  volume: const Animatable<double>.constant(1),
+                  muted: false,
+                  fadeInUs: 0,
+                  fadeOutUs: 0,
+                  coalesce: false,
+                ),
+              )
+              ..seal(),
+      onClose: ref.read(openToolPanelProvider(widget.projectId).notifier).close,
+    );
+  }
+}
+
+/// [SpeedPanel] bound to an [AudioClip] (Normal tab + Keep pitch, no Curve).
+class _AudioSpeedPanel extends ConsumerWidget {
+  const new({required this.projectId, required this.clip});
+
+  final String projectId;
+  final AudioClip clip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.read(projectSessionProvider(projectId).notifier);
+    void apply(EditCommand command) {
+      session
+        ..apply(command)
+        ..seal();
+    }
+
+    return SpeedPanel(
+      speed: clip.speed,
+      keepPitch: clip.keepPitch,
+      onChanged: (speed) => apply(SetAudioSpeedCommand(clip.id, speed: speed)),
+      onKeepPitchChanged: (keep) =>
+          apply(SetAudioKeepPitchCommand(clip.id, keepPitch: keep)),
+      onClose: ref.read(openToolPanelProvider(projectId).notifier).close,
+    );
+  }
+}
+
+/// [VoiceoverPanel] bound to [VoiceoverController] for [projectId] (Phase 9).
+class _VoiceoverPanelHost extends ConsumerWidget {
+  const new({required this.projectId});
+
+  final String projectId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final state = ref.watch(voiceoverControllerProvider(projectId));
+    final controller = ref.read(
+      voiceoverControllerProvider(projectId).notifier,
+    );
+
+    return VoiceoverPanel(
+      state: state,
+      onRecord: () {
+        final startUs = ref.read(playbackPositionProvider(projectId));
+        unawaited(
+          controller.start(
+            startUs: startUs,
+            defaultName: l10n.voiceoverDefaultName,
+          ),
+        );
+      },
+      onStop: () {
+        unawaited(
+          controller.stop(defaultName: l10n.voiceoverDefaultName).then((id) {
+            if (!context.mounted) return;
+            if (id == null) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(l10n.voiceoverTooShort)));
+              return;
+            }
+            final project = ref
+                .read(projectSessionProvider(projectId))
+                .value
+                ?.history
+                .present;
+            final loc = project == null ? null : locateAudioClip(project, id);
+            if (loc != null) {
+              ref
+                  .read(timelineSelectionControllerProvider(projectId).notifier)
+                  .select(AudioSelection(trackId: loc.track.id, clipId: id));
+            }
+          }),
+        );
+      },
+      onCancel: () => unawaited(controller.cancel()),
+      onClose: () {
+        unawaited(controller.cancel());
+        ref.read(openToolPanelProvider(projectId).notifier).close();
       },
     );
   }

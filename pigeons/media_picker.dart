@@ -11,7 +11,7 @@ import 'package:pigeon/pigeon.dart';
   ),
 )
 /// Kind of a picked file.
-enum PickedMediaKind { video, image }
+enum PickedMediaKind { video, image, audio }
 
 /// A file chosen in the system picker. Read permission is persisted.
 class PickedMedia {
@@ -55,4 +55,16 @@ abstract class MediaPickerHostApi {
   /// Returns the picked image, or null when cancelled or unreadable.
   @async
   PickedMedia? pickImage();
+
+  /// Opens the system document picker for audio files (persisting read access).
+  ///
+  /// Returns the picked audio files in selection order; empty when cancelled.
+  @async
+  List<PickedMedia> pickAudio({required bool allowMultiple});
+
+  /// Opens the system photo picker for a single video (e.g. extract audio).
+  ///
+  /// Returns the picked video, or null when cancelled or unreadable.
+  @async
+  PickedMedia? pickVideo();
 }

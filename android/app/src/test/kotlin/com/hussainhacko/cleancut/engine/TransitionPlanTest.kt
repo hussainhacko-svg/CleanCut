@@ -26,7 +26,7 @@ class TransitionPlanTest {
     )
 
     private fun spec(vararg clips: ClipSpec) =
-        CompositionSpec(clips.toList(), 1080, 1920, 30, backgroundSpec(), emptyList(), emptyList())
+        CompositionSpec(clips.toList(), 1080, 1920, 30, backgroundSpec(), emptyList(), emptyList(), emptyList())
 
     @Test
     fun `overlapping transitions shorten duration and shift clip starts`() {

@@ -249,7 +249,16 @@ void main() {
       expect(c.copyWith(speed: 0.05).validate(), ['speed out of range']);
       expect(c.copyWith(speed: 11).validate(), ['speed out of range']);
       expect(c.copyWith(speed: 10).validate(), isEmpty);
-      expect(c.copyWith(volume: -0.1).validate(), ['volume < 0']);
+      expect(c.copyWith(volume: const Animatable.constant(-0.1)).validate(), [
+        'volume out of range',
+      ]);
+      expect(c.copyWith(volume: const Animatable.constant(2.5)).validate(), [
+        'volume out of range',
+      ]);
+      expect(
+        c.copyWith(volume: const Animatable.constant(2)).validate(),
+        isEmpty,
+      );
     });
 
     test('image clips may be any length', () {
@@ -262,7 +271,7 @@ void main() {
   });
 
   group('AudioClip', () {
-    test('fades must fit in the clip', () {
+    test('effective fades clamp proportionally and reject negative values', () {
       final a = AudioClip(
         id: 'a',
         media: audio(seconds: 2),
@@ -270,17 +279,22 @@ void main() {
         sourceOutUs: 2 * Micros.perSecond,
       );
       expect(a.validate(), isEmpty);
-      expect(
-        a.copyWith(fadeInUs: Micros.perSecond, fadeOutUs: Micros.perSecond),
-        isA<AudioClip>().having((c) => c.validate(), 'validate', isEmpty),
+      expect(a.copyWith(fadeInUs: -1).validate(), ['negative fade']);
+      final overlapping = a.copyWith(
+        fadeInUs: 3 * Micros.perSecond,
+        fadeOutUs: Micros.perSecond,
       );
-      expect(
-        a.copyWith(fadeInUs: 2 * Micros.perSecond, fadeOutUs: 1).validate(),
-        ['fades longer than clip'],
+      expect(overlapping.validate(), isEmpty);
+      expect(overlapping.effectiveFadeInUs, 1500000);
+      expect(overlapping.effectiveFadeOutUs, 500000);
+      final fast = a.copyWith(
+        speed: 2,
+        fadeInUs: Micros.perSecond,
+        fadeOutUs: Micros.perSecond,
       );
-      expect(a.copyWith(speed: 2, fadeInUs: Micros.perSecond + 1).validate(), [
-        'fades longer than clip',
-      ]);
+      expect(fast.validate(), isEmpty);
+      expect(fast.effectiveFadeInUs, 500000);
+      expect(fast.effectiveFadeOutUs, 500000);
     });
   });
 

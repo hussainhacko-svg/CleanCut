@@ -233,7 +233,7 @@ void main() {
 
     testWidgets('tools from later phases say they are coming', (tester) async {
       await pumpEditor(tester);
-      await tester.tap(find.text('Music'));
+      await tester.tap(find.text('Effect'));
       await tester.pump();
       expect(find.text('Coming in a later update.'), findsOneWidget);
     });

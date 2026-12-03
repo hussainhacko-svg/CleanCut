@@ -9,6 +9,7 @@ import 'package:cleancut/core/theme/app_tokens.dart';
 import 'package:cleancut/core/theme/timeline_colors.dart';
 import 'package:cleancut/core/widgets/app_icon.dart';
 import 'package:cleancut/engine/media_engine.dart';
+import 'package:cleancut/features/projects/domain/commands/audio_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/clip_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/overlay_commands.dart';
 import 'package:cleancut/features/projects/domain/commands/text_commands.dart';
@@ -17,6 +18,7 @@ import 'package:cleancut/features/projects/domain/model/media_ref.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/time.dart';
 import 'package:cleancut/features/projects/domain/model/tracks.dart';
+import 'package:cleancut/features/projects/domain/timeline/audio_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/clip_lookup.dart';
 import 'package:cleancut/features/projects/domain/timeline/reorder.dart';
 import 'package:cleancut/features/projects/domain/timeline/ruler.dart';
@@ -189,6 +191,62 @@ final class TextGestures {
   final VoidCallback onMoveEnd;
 }
 
+/// An audio clip trim in progress: committed as one `TrimAudioClipCommand` on
+/// release (Phase 9).
+typedef AudioTrimDrag = ({
+  String trackId,
+  String clipId,
+  bool start,
+  int startUs,
+  int sourceInUs,
+  int sourceOutUs,
+});
+
+/// An audio clip long-press move in progress (horizontal time + vertical lane).
+typedef AudioMoveDrag = ({
+  String trackId,
+  String clipId,
+  int originTrackIndex,
+  int originStartUs,
+  int durationUs,
+  Offset offset,
+  int targetStartUs,
+  int targetTrackIndex,
+  bool valid,
+});
+
+/// Callbacks from audio pill trim handles and long-press move gestures.
+final class AudioGestures {
+  /// Creates the callbacks.
+  const new({
+    required this.onTrimStart,
+    required this.onTrimUpdate,
+    required this.onTrimEnd,
+    required this.onMoveStart,
+    required this.onMoveUpdate,
+    required this.onMoveEnd,
+  });
+
+  /// A trim handle of audio item `itemIndex` on track `trackId` was grabbed.
+  final void Function(String trackId, int itemIndex, {required bool start})
+  onTrimStart;
+
+  /// The grabbed audio trim handle moved by `dx` px.
+  final ValueChanged<double> onTrimUpdate;
+
+  /// The audio trim handle was released.
+  final VoidCallback onTrimEnd;
+
+  /// Audio item `itemIndex` on track `trackId` was long-pressed to move.
+  final void Function(String trackId, int itemIndex) onMoveStart;
+
+  /// The lifted audio clip moved by `offsetFromOrigin` px.
+  final ValueChanged<Offset> onMoveUpdate;
+
+  /// The lifted audio clip was dropped.
+  final VoidCallback onMoveEnd;
+}
+
 /// Callbacks from the main strip's trim handles and long-press reorder.
 final class MainStripGestures {
   /// Creates the callbacks.
@@ -293,6 +351,18 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
   List<int> _textMoveSnapTargets = const [];
   int? _textMoveLastSnapUs;
 
+  // Audio trim (selected audio handles).
+  AudioTrimDrag? _audioTrim;
+  AudioTrack? _audioTrimTrack;
+  int _audioTrimIndex = -1;
+  double _audioTrimDx = 0;
+  bool _audioTrimSnapped = false;
+
+  // Audio move (long-press + drag in time and across lanes).
+  AudioMoveDrag? _audioMove;
+  List<int> _audioMoveSnapTargets = const [];
+  int? _audioMoveLastSnapUs;
+
   late final MainStripGestures _gestures = MainStripGestures(
     onTrimStart: _onTrimStart,
     onTrimUpdate: _onTrimUpdate,
@@ -318,6 +388,15 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
     onMoveStart: _onTextMoveStart,
     onMoveUpdate: _onTextMoveUpdate,
     onMoveEnd: _onTextMoveEnd,
+  );
+
+  late final AudioGestures _audioGestures = AudioGestures(
+    onTrimStart: _onAudioTrimStart,
+    onTrimUpdate: _onAudioTrimUpdate,
+    onTrimEnd: _onAudioTrimEnd,
+    onMoveStart: _onAudioMoveStart,
+    onMoveUpdate: _onAudioMoveUpdate,
+    onMoveEnd: _onAudioMoveEnd,
   );
 
   @override
@@ -362,6 +441,15 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
       if (_textMove != null &&
           locateTextClip(widget.project, _textMove!.clipId) == null) {
         _textMove = null;
+      }
+      if (_audioTrim != null &&
+          locateAudioClip(widget.project, _audioTrim!.clipId) == null) {
+        _audioTrim = null;
+        _audioTrimTrack = null;
+      }
+      if (_audioMove != null &&
+          locateAudioClip(widget.project, _audioMove!.clipId) == null) {
+        _audioMove = null;
       }
     }
   }
@@ -1124,6 +1212,284 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
       ..seal();
   }
 
+  void _onAudioTrimStart(String trackId, int itemIndex, {required bool start}) {
+    final track = widget.project.audioTracks.firstWhere(
+      (t) => t.id == trackId,
+      orElse: () => const AudioTrack(id: ''),
+    );
+    if (track.id.isEmpty || itemIndex < 0 || itemIndex >= track.items.length) {
+      return;
+    }
+    final item = track.items[itemIndex];
+    _pauseForEdit();
+    unawaited(HapticFeedback.selectionClick());
+    _audioTrimTrack = track;
+    _audioTrimIndex = itemIndex;
+    _audioTrimDx = 0;
+    _audioTrimSnapped = false;
+    setState(() {
+      _audioTrim = (
+        trackId: trackId,
+        clipId: item.clip.id,
+        start: start,
+        startUs: item.startUs,
+        sourceInUs: item.clip.sourceInUs,
+        sourceOutUs: item.clip.sourceOutUs,
+      );
+    });
+  }
+
+  void _onAudioTrimUpdate(double dx) {
+    final trim = _audioTrim;
+    final track = _audioTrimTrack;
+    if (trim == null ||
+        track == null ||
+        _audioTrimIndex < 0 ||
+        _audioTrimIndex >= track.items.length) {
+      return;
+    }
+    final item = track.items[_audioTrimIndex];
+    final clip = item.clip;
+    _audioTrimDx += dx;
+    final playhead = ref.read(playbackPositionProvider(widget.projectId));
+    final tolerance = _scale.toUs(snapDistancePx);
+    final deltaTimeline = _scale.toUs(_audioTrimDx);
+    var startUs = item.startUs;
+    var sourceIn = clip.sourceInUs;
+    var sourceOut = clip.sourceOutUs;
+    var snapped = false;
+
+    if (trim.start) {
+      final clamped = clampAudioTrimStart(
+        track,
+        _audioTrimIndex,
+        deltaTimelineUs: deltaTimeline,
+      );
+      startUs = clamped.startUs;
+      sourceIn = clamped.sourceInUs;
+      sourceOut = clamped.sourceOutUs;
+      if ((startUs - playhead).abs() <= tolerance) {
+        final snappedClamp = clampAudioTrimStart(
+          track,
+          _audioTrimIndex,
+          deltaTimelineUs: playhead - item.startUs,
+        );
+        startUs = snappedClamp.startUs;
+        sourceIn = snappedClamp.sourceInUs;
+        sourceOut = snappedClamp.sourceOutUs;
+        snapped = true;
+      }
+    } else {
+      final deltaSource = (deltaTimeline * clip.speed).round();
+      sourceOut = clampAudioTrimEnd(
+        track,
+        _audioTrimIndex,
+        sourceOutUs: clip.sourceOutUs + deltaSource,
+      );
+      final edge =
+          item.startUs +
+          Micros.scaledBySpeed(sourceOut - clip.sourceInUs, clip.speed);
+      if ((edge - playhead).abs() <= tolerance) {
+        final targetDuration = playhead - item.startUs;
+        final targetSource =
+            clip.sourceInUs + (targetDuration * clip.speed).round();
+        sourceOut = clampAudioTrimEnd(
+          track,
+          _audioTrimIndex,
+          sourceOutUs: targetSource,
+        );
+        snapped = true;
+      }
+    }
+
+    if (snapped && !_audioTrimSnapped) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    _audioTrimSnapped = snapped;
+    if (startUs == trim.startUs &&
+        sourceIn == trim.sourceInUs &&
+        sourceOut == trim.sourceOutUs) {
+      return;
+    }
+    setState(() {
+      _audioTrim = (
+        trackId: trim.trackId,
+        clipId: trim.clipId,
+        start: trim.start,
+        startUs: startUs,
+        sourceInUs: sourceIn,
+        sourceOutUs: sourceOut,
+      );
+    });
+  }
+
+  void _onAudioTrimEnd() {
+    final trim = _audioTrim;
+    final track = _audioTrimTrack;
+    final itemIndex = _audioTrimIndex;
+    if (trim == null || track == null) return;
+    setState(() {
+      _audioTrim = null;
+      _audioTrimTrack = null;
+      _audioTrimIndex = -1;
+    });
+    if (itemIndex < 0 || itemIndex >= track.items.length) return;
+    final item = track.items[itemIndex];
+    if (locateAudioClip(widget.project, item.clip.id) == null) return;
+    if (trim.startUs == item.startUs &&
+        trim.sourceInUs == item.clip.sourceInUs &&
+        trim.sourceOutUs == item.clip.sourceOutUs) {
+      return;
+    }
+    _session
+      ..apply(
+        TrimAudioClipCommand(
+          item.clip.id,
+          startUs: trim.startUs,
+          sourceInUs: trim.sourceInUs,
+          sourceOutUs: trim.sourceOutUs,
+        ),
+      )
+      ..seal();
+  }
+
+  void _onAudioMoveStart(String trackId, int itemIndex) {
+    final trackIndex = widget.project.audioTracks.indexWhere(
+      (t) => t.id == trackId,
+    );
+    if (trackIndex < 0) return;
+    final track = widget.project.audioTracks[trackIndex];
+    if (itemIndex < 0 || itemIndex >= track.items.length) return;
+    final item = track.items[itemIndex];
+    _pauseForEdit();
+    unawaited(HapticFeedback.mediumImpact());
+    final playhead = ref.read(playbackPositionProvider(widget.projectId));
+    final targets = <int>{0, playhead};
+    final main = widget.project.mainTrack;
+    for (var i = 0; i < main.clips.length; i++) {
+      targets
+        ..add(main.startOf(i))
+        ..add(main.endOf(i));
+    }
+    for (final t in widget.project.overlayTracks) {
+      for (final other in t.items) {
+        targets
+          ..add(other.range.startUs)
+          ..add(other.range.endUs);
+      }
+    }
+    for (final t in widget.project.audioTracks) {
+      for (final other in t.items) {
+        if (other.clip.id == item.clip.id) continue;
+        targets
+          ..add(other.range.startUs)
+          ..add(other.range.endUs);
+      }
+    }
+    _audioMoveSnapTargets = targets.toList()..sort();
+    _audioMoveLastSnapUs = null;
+    setState(() {
+      _audioMove = (
+        trackId: trackId,
+        clipId: item.clip.id,
+        originTrackIndex: trackIndex,
+        originStartUs: item.startUs,
+        durationUs: item.clip.durationUs,
+        offset: Offset.zero,
+        targetStartUs: item.startUs,
+        targetTrackIndex: trackIndex,
+        valid: true,
+      );
+    });
+  }
+
+  void _onAudioMoveUpdate(Offset offsetFromOrigin) {
+    final move = _audioMove;
+    if (move == null) return;
+    final tracks = widget.project.audioTracks;
+    final rawStart = math.max(
+      0,
+      move.originStartUs + _scale.toUs(offsetFromOrigin.dx),
+    );
+    final tolerance = _scale.toUs(snapDistancePx);
+    final startSnap = snapTo(
+      rawStart,
+      _audioMoveSnapTargets,
+      toleranceUs: tolerance,
+    );
+    final endSnap = snapTo(
+      rawStart + move.durationUs,
+      _audioMoveSnapTargets,
+      toleranceUs: tolerance,
+    );
+    var targetStart = rawStart;
+    int? snappedUs;
+    if (startSnap != null &&
+        (endSnap == null ||
+            (startSnap - rawStart).abs() <=
+                (endSnap - (rawStart + move.durationUs)).abs())) {
+      targetStart = startSnap;
+      snappedUs = startSnap;
+    } else if (endSnap != null && endSnap - move.durationUs >= 0) {
+      targetStart = endSnap - move.durationUs;
+      snappedUs = endSnap;
+    }
+    if (snappedUs != null && snappedUs != _audioMoveLastSnapUs) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    _audioMoveLastSnapUs = snappedUs;
+
+    const laneStep = TimelineMetrics.laneHeight + TimelineMetrics.laneGap;
+    final laneDelta = (offsetFromOrigin.dy / laneStep).round();
+    final targetTrackIndex = (move.originTrackIndex + laneDelta).clamp(
+      -1,
+      tracks.length,
+    );
+    if (targetTrackIndex != move.targetTrackIndex) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    final valid = canPlaceAudioOnTrack(
+      tracks,
+      movingClipId: move.clipId,
+      targetTrackIndex: targetTrackIndex,
+      range: TimeRange(targetStart, targetStart + move.durationUs),
+    );
+    setState(() {
+      _audioMove = (
+        trackId: move.trackId,
+        clipId: move.clipId,
+        originTrackIndex: move.originTrackIndex,
+        originStartUs: move.originStartUs,
+        durationUs: move.durationUs,
+        offset: offsetFromOrigin,
+        targetStartUs: targetStart,
+        targetTrackIndex: targetTrackIndex,
+        valid: valid,
+      );
+    });
+  }
+
+  void _onAudioMoveEnd() {
+    final move = _audioMove;
+    if (move == null) return;
+    setState(() => _audioMove = null);
+    if (!move.valid) return;
+    if (move.targetStartUs == move.originStartUs &&
+        move.targetTrackIndex == move.originTrackIndex) {
+      return;
+    }
+    _session
+      ..apply(
+        MoveAudioClipCommand(
+          move.clipId,
+          startUs: move.targetStartUs,
+          trackIndex: move.targetTrackIndex,
+          newTrackId: ref.read(idGeneratorProvider),
+        ),
+      )
+      ..seal();
+  }
+
   // Pinch: two pointers zoom around the playhead; scrolling pauses.
   void _onPointerDown(PointerDownEvent e) {
     _pointers[e.pointer] = e.position;
@@ -1176,6 +1542,7 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
     final selection = ref.watch(
       timelineSelectionControllerProvider(widget.projectId),
     );
+    final voiceover = ref.watch(voiceoverControllerProvider(widget.projectId));
 
     // Follow playback (and seeks from elsewhere) without rebuilding.
     ref
@@ -1196,7 +1563,11 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
         builder: (context, constraints) {
           final viewport = constraints.maxWidth;
           final pad = viewport / 2;
-          final contentWidth = scale.toPx(project.durationUs) + viewport;
+          final liveEndUs = voiceover.phase == VoiceoverPhase.recording
+              ? voiceover.startUs + voiceover.elapsedUs
+              : 0;
+          final contentDurationUs = math.max(project.durationUs, liveEndUs);
+          final contentWidth = scale.toPx(contentDurationUs) + viewport;
           final layout = _LaneLayout.of(project);
           final viewportHeight = constraints.maxHeight.isFinite
               ? constraints.maxHeight
@@ -1255,6 +1626,10 @@ class _TimelineViewState extends ConsumerState<TimelineView> {
                             textTrim: _textTrim,
                             textMove: _textMove,
                             textGestures: _textGestures,
+                            audioTrim: _audioTrim,
+                            audioMove: _audioMove,
+                            audioGestures: _audioGestures,
+                            voiceover: voiceover,
                           ),
                         ),
                       ),
@@ -1382,6 +1757,10 @@ class _TimelineContent extends ConsumerWidget {
     required this.textTrim,
     required this.textMove,
     required this.textGestures,
+    required this.audioTrim,
+    required this.audioMove,
+    required this.audioGestures,
+    required this.voiceover,
   });
 
   final String projectId;
@@ -1401,6 +1780,10 @@ class _TimelineContent extends ConsumerWidget {
   final TextTrimDrag? textTrim;
   final TextMoveDrag? textMove;
   final TextGestures textGestures;
+  final AudioTrimDrag? audioTrim;
+  final AudioMoveDrag? audioMove;
+  final AudioGestures audioGestures;
+  final VoiceoverState voiceover;
 
   /// Width of each trim handle's touch target (AGENTS.md section 8).
   static const double handleTarget = 48;
@@ -1417,9 +1800,6 @@ class _TimelineContent extends ConsumerWidget {
     );
     // While a main clip is selected the other lanes step back (kit "Video").
     final dimOthers = selection is MainClipSelection;
-    void soon() => ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.editorToolSoon)));
 
     final children = <Widget>[
       Positioned.fill(
@@ -1979,58 +2359,207 @@ class _TimelineContent extends ConsumerWidget {
 
     // Audio lanes; the first row also holds the "mute original audio"
     // toggle left of time 0, as in the kit.
+    final mainMuted = project.mainTrack.muted;
     children.add(
       Positioned(
         left: _x(0) - 52,
         top: layout.audioTops.first + TimelineMetrics.laneHeight / 2 - 24,
         child: IconButton(
-          tooltip: l10n.timelineMuteOriginal,
-          onPressed: soon,
-          icon: const AppIcon(AppIcons.mute, size: 19),
+          key: const ValueKey('muteOriginalAudio'),
+          tooltip: mainMuted
+              ? l10n.timelineUnmuteOriginal
+              : l10n.timelineMuteOriginal,
+          onPressed: () {
+            unawaited(HapticFeedback.selectionClick());
+            ref.read(projectSessionProvider(projectId).notifier)
+              ..apply(SetMainTrackMutedCommand(muted: !mainMuted))
+              ..seal();
+          },
+          icon: AppIcon(
+            mainMuted ? AppIcons.mute : AppIcons.toolVolume,
+            size: 19,
+            color: mainMuted ? scheme.error : null,
+          ),
         ),
       ),
     );
+
+    Widget? liftedAudio;
+    final audioHandles = <Widget>[];
     for (final (i, track) in project.audioTracks.indexed) {
-      for (final item in track.items) {
-        final sel = AudioSelection(trackId: track.id, clipId: item.clip.id);
-        children.add(
-          _pill(
-            top: layout.audioTops[i],
-            startUs: item.range.startUs,
-            endUs: item.range.endUs,
-            child: LanePill(
-              color: colors.audio,
-              icon: AppIcons.laneAudio,
-              label: item.clip.media.displayName ?? l10n.laneAudio,
-              selected: selection == sel,
-              dimmed: dimOthers,
-              onTap: () => selector.toggle(sel),
-              trailing: _Waveform(
-                uri: item.clip.media.uri,
-                sourceInUs: item.clip.sourceInUs,
-                sourceOutUs: item.clip.sourceOutUs,
-              ),
+      for (final (itemIndex, item) in track.items.indexed) {
+        final clip = item.clip;
+        final sel = AudioSelection(trackId: track.id, clipId: clip.id);
+        final trimming = audioTrim?.clipId == clip.id ? audioTrim : null;
+        final shownClip = trimming == null
+            ? clip
+            : clip.copyWith(
+                sourceInUs: trimming.sourceInUs,
+                sourceOutUs: trimming.sourceOutUs,
+              );
+        final shownStartUs = trimming?.startUs ?? item.startUs;
+        final shownEndUs = shownStartUs + shownClip.durationUs;
+        final isLifted = audioMove?.clipId == clip.id;
+        final pillLeft =
+            _x(shownStartUs) + (isLifted ? audioMove!.offset.dx : 0);
+        final pillTop =
+            layout.audioTops[i] + (isLifted ? audioMove!.offset.dy : 0);
+        final pillWidth = math.max(
+          TimelineMetrics.laneHeight,
+          scale.toPx(shownEndUs - shownStartUs),
+        );
+        final keyframeTimes = shownClip.keyframeTimes;
+        final pillWidget = Positioned(
+          key: ValueKey(('audioClip', clip.id)),
+          left: pillLeft,
+          top: pillTop,
+          width: pillWidth,
+          height: TimelineMetrics.laneHeight,
+          child: LanePill(
+            color: colors.audio,
+            icon: shownClip.muted ? AppIcons.mute : AppIcons.laneAudio,
+            label: clip.media.displayName ?? l10n.laneAudio,
+            selected: selection == sel,
+            dimmed: dimOthers || shownClip.muted,
+            lifted: isLifted,
+            onTap: () => selector.toggle(sel),
+            onLongPressStart: () =>
+                audioGestures.onMoveStart(track.id, itemIndex),
+            onLongPressMove: audioGestures.onMoveUpdate,
+            onLongPressEnd: audioGestures.onMoveEnd,
+            trailing: _Waveform(
+              uri: clip.media.uri,
+              sourceInUs: shownClip.sourceInUs,
+              sourceOutUs: shownClip.sourceOutUs,
             ),
+            overlay: keyframeTimes.isEmpty
+                ? null
+                : ClipKeyframeMarkers(
+                    timesUs: keyframeTimes,
+                    clipDurationUs: shownClip.durationUs,
+                    scale: scale,
+                  ),
           ),
         );
+        if (isLifted) {
+          liftedAudio = pillWidget;
+        } else {
+          children.add(pillWidget);
+        }
+        if (selection == sel && audioMove == null && reorder == null) {
+          final inward = math.min(handleTarget / 2, pillWidth / 4);
+          for (final isStart in [true, false]) {
+            final edgeX = isStart ? pillLeft : pillLeft + pillWidth;
+            audioHandles.add(
+              Positioned(
+                key: ValueKey(isStart ? 'audioTrimStart' : 'audioTrimEnd'),
+                left: isStart
+                    ? edgeX - (handleTarget - inward)
+                    : edgeX - inward,
+                top: layout.audioTops[i] - 9,
+                width: handleTarget,
+                height: 48,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  dragStartBehavior: DragStartBehavior.down,
+                  onHorizontalDragStart: (_) => audioGestures.onTrimStart(
+                    track.id,
+                    itemIndex,
+                    start: isStart,
+                  ),
+                  onHorizontalDragUpdate: (d) =>
+                      audioGestures.onTrimUpdate(d.primaryDelta ?? d.delta.dx),
+                  onHorizontalDragEnd: (_) => audioGestures.onTrimEnd(),
+                  onHorizontalDragCancel: audioGestures.onTrimEnd,
+                ),
+              ),
+            );
+          }
+        }
       }
     }
 
+    if (audioMove case final move?) {
+      const laneStep = TimelineMetrics.laneHeight + TimelineMetrics.laneGap;
+      final ghostTop = move.targetTrackIndex < 0
+          ? layout.audioTops.first - laneStep * 0.45
+          : move.targetTrackIndex >= layout.audioTops.length
+          ? layout.audioTops.last + laneStep * 0.45
+          : layout.audioTops[move.targetTrackIndex];
+      final ghostColor = move.valid ? colors.audio : scheme.error;
+      children.add(
+        Positioned(
+          key: const ValueKey('audioDropGhost'),
+          left: _x(move.targetStartUs),
+          top: ghostTop,
+          width: math.max(
+            TimelineMetrics.laneHeight,
+            scale.toPx(move.durationUs),
+          ),
+          height: TimelineMetrics.laneHeight,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: ghostColor.withValues(alpha: 0.22),
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(TimelineMetrics.laneHeight / 2),
+                ),
+                border: Border.all(color: ghostColor, width: 1.5),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (voiceover.phase == VoiceoverPhase.recording &&
+        voiceover.elapsedUs > 0) {
+      final recWidth = math.max<double>(
+        TimelineMetrics.laneHeight,
+        scale.toPx(voiceover.elapsedUs),
+      );
+      children.add(
+        Positioned(
+          key: const ValueKey('voiceoverLivePill'),
+          left: _x(voiceover.startUs),
+          top: layout.audioTops.first,
+          width: recWidth,
+          height: TimelineMetrics.laneHeight,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.error.withValues(alpha: 0.35),
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(TimelineMetrics.laneHeight / 2),
+                ),
+                border: Border.all(color: scheme.error, width: 1.5),
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    l10n.voiceoverRecording,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    children.addAll(audioHandles);
+    if (liftedAudio != null) children.add(liftedAudio);
+
     return Stack(clipBehavior: ui.Clip.none, children: children);
   }
-
-  Widget _pill({
-    required double top,
-    required int startUs,
-    required int endUs,
-    required Widget child,
-  }) => Positioned(
-    left: _x(startUs),
-    top: top,
-    width: math.max(TimelineMetrics.laneHeight, scale.toPx(endUs - startUs)),
-    height: TimelineMetrics.laneHeight,
-    child: child,
-  );
 }
 
 /// Paints only the ticks in view; repaints as the timeline scrolls.
