@@ -16,6 +16,8 @@ data class CompositionPlan(
     val overlayTracks: List<PlannedOverlayTrack> = emptyList(),
     /** Text tracks, frontmost first (index 0 renders on top of all lower layers). */
     val textTracks: List<PlannedTextTrack> = emptyList(),
+    /** Audio-only tracks played in parallel with visual tracks (Phase 9). */
+    val audioTracks: List<PlannedAudioTrack> = emptyList(),
 ) {
     /** Length of the main track: sum of clip lengths minus active transition overlaps. */
     val mainDurationUs: Long
@@ -29,19 +31,24 @@ data class CompositionPlan(
     val textDurationUs: Long
         get() = textTracks.maxOfOrNull { it.endUs } ?: 0L
 
-    /** Total length of the composition across main, overlay, and text tracks. */
-    val durationUs: Long
-        get() = maxOf(visualMediaDurationUs, textDurationUs)
+    /** Length covered by audio tracks. */
+    val audioDurationUs: Long
+        get() = audioTracks.maxOfOrNull { it.endUs } ?: 0L
 
-    /** Extra duration past visual media that must be padded with the canvas background for text. */
+    /** Total length of the composition across main, overlay, text, and audio tracks. */
+    val durationUs: Long
+        get() = maxOf(visualMediaDurationUs, textDurationUs, audioDurationUs)
+
+    /** Extra duration past visual media that must be padded with the canvas background. */
     val trailingBlankUs: Long
         get() = (durationUs - visualMediaDurationUs).coerceAtLeast(0L)
 
-    /** True when neither the main track, overlays, nor text tracks have clips. */
+    /** True when neither the main track, overlays, text, nor audio tracks have clips. */
     val isEmpty: Boolean
         get() = items.isEmpty() &&
             overlayTracks.all { it.items.isEmpty() } &&
-            textTracks.all { it.items.isEmpty() }
+            textTracks.all { it.items.isEmpty() } &&
+            audioTracks.all { it.items.isEmpty() }
 
     /** Timeline start of each main-track item, accounting for overlapping transitions. */
     val timelineStartsUs: List<Long>
@@ -81,7 +88,10 @@ data class CompositionPlan(
     /** True when at least one overlay track holds a clip. */
     val hasOverlays: Boolean get() = overlayTracks.any { it.items.isNotEmpty() }
 
-    /** True when Media3 must composite multiple sequences (transitions and/or overlays). */
+    /** True when at least one audio track holds a clip. */
+    val hasAudioTracks: Boolean get() = audioTracks.any { it.items.isNotEmpty() }
+
+    /** True when Media3 must composite multiple video sequences (transitions and/or overlays). */
     val isMultiSequence: Boolean get() = hasTransitions || hasOverlays
 
     /** True when at least one main-track item is an unmuted video (may carry audio). */
@@ -329,6 +339,7 @@ data class CompositionPlan(
                 item.copy(
                     style = ClipStyle.DEFAULT,
                     transitionOut = if (overlap > 0L) ClipTransition(TransitionType.DISSOLVE, overlap) else null,
+                    audioEnvelope = AudioEnvelope.UNITY,
                 )
             },
             overlayTracks = overlayTracks.map { track ->
@@ -338,6 +349,7 @@ data class CompositionPlan(
                             item = placed.item.copy(
                                 style = ClipStyle.DEFAULT,
                                 transitionOut = null,
+                                audioEnvelope = AudioEnvelope.UNITY,
                             ),
                         )
                     },
@@ -351,6 +363,14 @@ data class CompositionPlan(
                 listOf(PlannedTextTrack(listOf(PlannedTextClip(0L, durationUs, ""))))
             } else {
                 emptyList()
+            },
+            // Audio track envelopes (volume, fades, mute) update live without rebuilding.
+            audioTracks = audioTracks.map { track ->
+                track.copy(
+                    items = track.items.map { clip ->
+                        clip.copy(muted = false, envelope = AudioEnvelope.UNITY)
+                    },
+                )
             },
         )
 
@@ -392,6 +412,12 @@ data class CompositionPlan(
                     .sortedBy { it.startUs }
                 if (placed.isEmpty()) null else PlannedTextTrack(placed)
             }
+            val audios = spec.audioTracks.mapNotNull { track ->
+                val placed = track.clips
+                    .mapNotNull { plannedAudioOf(it, mimeTypeOf) }
+                    .sortedBy { it.startUs }
+                if (placed.isEmpty()) null else PlannedAudioTrack(placed)
+            }
             val rate = spec.frameRate.toInt().takeIf { it in 1..240 } ?: DEFAULT_FRAME_RATE
             return CompositionPlan(
                 items = items,
@@ -401,6 +427,30 @@ data class CompositionPlan(
                 background = BackgroundStyle.of(spec.background),
                 overlayTracks = overlays,
                 textTracks = texts,
+                audioTracks = audios,
+            )
+        }
+
+        private fun plannedAudioOf(
+            clip: AudioClipSpec,
+            mimeTypeOf: (String) -> String?,
+        ): PlannedAudioClip? {
+            val sourceDuration = clip.sourceDurationUs
+            if (sourceDuration <= 0L) return null
+            val start = clip.sourceInUs.coerceIn(0L, sourceDuration)
+            val end = clip.sourceOutUs.coerceIn(0L, sourceDuration)
+            if (end <= start) return null
+            return PlannedAudioClip(
+                startUs = clip.startUs.coerceAtLeast(0L),
+                uri = clip.uri,
+                mimeType = mimeTypeOf(clip.uri),
+                sourceDurationUs = sourceDuration,
+                clipStartUs = start,
+                clipEndUs = end,
+                speed = speedOf(clip.speed),
+                keepPitch = clip.keepPitch,
+                muted = clip.muted,
+                envelope = AudioEnvelope.of(clip.envelope, muted = clip.muted),
             )
         }
 
@@ -429,6 +479,7 @@ data class CompositionPlan(
                 style = ClipStyle.of(clip.style),
                 transitionOut = ClipTransition.of(clip.transitionOut),
                 muted = clip.muted,
+                audioEnvelope = AudioEnvelope.of(clip.audioEnvelope, muted = clip.muted),
             )
         }
 
@@ -552,6 +603,8 @@ data class PlannedItem(
     val transitionOut: ClipTransition? = null,
     /** Whether this clip's audio is muted. */
     val muted: Boolean = false,
+    /** Volume curve and fade-in/fade-out envelope (Phase 9). */
+    val audioEnvelope: AudioEnvelope = AudioEnvelope.UNITY,
 ) {
     /** Length of the used source range. */
     val clippedDurationUs: Long get() = clipEndUs - clipStartUs
@@ -597,4 +650,58 @@ data class PlannedItem(
 
     /** Display length of a still in whole ms; Media3 rejects 0, so at least 1. */
     val imageDurationMs: Long get() = (sourceDurationUs / 1000).coerceAtLeast(1L)
+}
+
+/** One audio clip placed at timeline time [startUs] on an audio track (Phase 9). */
+data class PlannedAudioClip(
+    val startUs: Long,
+    val uri: String,
+    val mimeType: String?,
+    val sourceDurationUs: Long,
+    val clipStartUs: Long,
+    val clipEndUs: Long,
+    val speed: Float = 1f,
+    val keepPitch: Boolean = true,
+    val muted: Boolean = false,
+    val envelope: AudioEnvelope = AudioEnvelope.UNITY,
+) {
+    /** Length of the used source range. */
+    val clippedDurationUs: Long get() = clipEndUs - clipStartUs
+
+    /** Length on the timeline after [speed]. */
+    val timelineDurationUs: Long get() = Math.round(clippedDurationUs / speed.toDouble())
+
+    /** Timeline end (exclusive). */
+    val endUs: Long get() = startUs + timelineDurationUs
+
+    /** Whether playback speed differs from 1x. */
+    val hasSpeedChange: Boolean get() = speed != 1f
+}
+
+/** One audio-only track of non-overlapping clips, sorted by start time (Phase 9). */
+data class PlannedAudioTrack(
+    val items: List<PlannedAudioClip>,
+) {
+    /** Timeline end of the latest clip on this track. */
+    val endUs: Long get() = items.maxOfOrNull { it.endUs } ?: 0L
+
+    /** Ordered clips and gaps covering `[0, totalDurationUs]` with no zero-length gaps. */
+    fun segments(totalDurationUs: Long): List<LaneSegment> {
+        val segments = mutableListOf<LaneSegment>()
+        var cursor = 0L
+        for (i in items.indices) {
+            val clip = items[i]
+            val start = clip.startUs.coerceAtLeast(cursor)
+            val end = start + clip.timelineDurationUs
+            if (start > cursor) {
+                segments.add(LaneSegment.Gap(cursor, start))
+            }
+            segments.add(LaneSegment.Clip(i, start, end))
+            cursor = end
+        }
+        if (totalDurationUs > cursor) {
+            segments.add(LaneSegment.Gap(cursor, totalDurationUs))
+        }
+        return segments
+    }
 }

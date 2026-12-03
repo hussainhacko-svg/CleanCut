@@ -70,7 +70,11 @@ CompositionSpec compositionSpecOf(
     );
   }
 
-  ClipSpec clipSpecOf(Clip clip, {TransitionSpec? transitionOut}) {
+  ClipSpec clipSpecOf(
+    Clip clip, {
+    TransitionSpec? transitionOut,
+    bool forceMuted = false,
+  }) {
     if (clip.media.kind == MediaKind.image) {
       // A still has no source timeline: it simply shows for its length
       // on the timeline, which already includes its speed.
@@ -88,6 +92,7 @@ CompositionSpec compositionSpecOf(
         muted: clip.muted,
       );
     }
+    final muted = forceMuted || clip.muted;
     return ClipSpec(
       uri: clip.media.uri,
       kind: SpecMediaKind.video,
@@ -104,14 +109,25 @@ CompositionSpec compositionSpecOf(
       ],
       style: styleOf(clip),
       transitionOut: transitionOut,
-      muted: clip.muted,
+      muted: muted,
+      audioEnvelope: audioEnvelopeSpecOf(
+        clip.volume,
+        fadeInUs: clip.fadeInUs,
+        fadeOutUs: clip.fadeOutUs,
+        durationUs: clip.durationUs,
+        fps: fps,
+      ),
     );
   }
 
   return CompositionSpec(
     clips: [
       for (final (i, clip) in project.mainTrack.clips.indexed)
-        clipSpecOf(clip, transitionOut: transitionOutOf(i)),
+        clipSpecOf(
+          clip,
+          transitionOut: transitionOutOf(i),
+          forceMuted: project.mainTrack.muted,
+        ),
     ],
     canvasWidth: size.width,
     canvasHeight: size.height,
@@ -140,6 +156,92 @@ CompositionSpec compositionSpecOf(
             ],
           ),
     ],
+    audioTracks: [
+      for (final track in project.audioTracks)
+        if (track.items.isNotEmpty)
+          AudioTrackSpec(
+            clips: [
+              for (final item in track.items)
+                AudioClipSpec(
+                  startUs: item.startUs,
+                  uri: item.clip.media.uri,
+                  sourceDurationUs:
+                      item.clip.media.durationUs ?? item.clip.sourceOutUs,
+                  sourceInUs: item.clip.sourceInUs,
+                  sourceOutUs: item.clip.sourceOutUs,
+                  speed: item.clip.speed,
+                  keepPitch: item.clip.keepPitch,
+                  muted: item.clip.muted,
+                  envelope: audioEnvelopeSpecOf(
+                    item.clip.volume,
+                    fadeInUs: item.clip.fadeInUs,
+                    fadeOutUs: item.clip.fadeOutUs,
+                    durationUs: item.clip.durationUs,
+                    fps: fps,
+                  ),
+                ),
+            ],
+          ),
+    ],
+  );
+}
+
+/// Samples per second for an eased volume segment.
+const _easedVolumeSamplesPerSecond = 20;
+
+/// Samples a clip's [volume] curve and effective fades into an
+/// [AudioEnvelopeSpec] (Phase 9).
+AudioEnvelopeSpec audioEnvelopeSpecOf(
+  Animatable<double> volume, {
+  required int fadeInUs,
+  required int fadeOutUs,
+  required int durationUs,
+  required int fps,
+}) {
+  final (effIn, effOut) = VolumeLimits.effectiveFades(
+    fadeInUs,
+    fadeOutUs,
+    durationUs,
+  );
+  final List<VolumeSampleSpec> samples;
+  switch (volume) {
+    case ConstantAnimatable<double>(:final value):
+      samples = [VolumeSampleSpec(timeUs: 0, gain: value)];
+    case KeyframedAnimatable<double>(:final keyframes):
+      final times = <int>{
+        for (final k in keyframes) k.timeUs,
+        if (durationUs > 0) durationUs,
+      };
+      // The engine interpolates linearly between samples, so a linear
+      // segment needs only its keyframes; an eased one is sampled at most
+      // [_easedVolumeSamplesPerSecond] times a second (never finer than a
+      // frame), which keeps long clips from sending thousands of samples.
+      final frameUs = fps > 0 ? (Micros.perSecond / fps).round() : 1;
+      final stepUs = math.max(
+        math.max(1, frameUs),
+        Micros.perSecond ~/ _easedVolumeSamplesPerSecond,
+      );
+      for (var i = 0; i < keyframes.length - 1; i++) {
+        final from = keyframes[i];
+        if (from.easing.isLinear) continue;
+        final to = keyframes[i + 1];
+        final end = durationUs > 0
+            ? math.min(to.timeUs, durationUs)
+            : to.timeUs;
+        for (var t = from.timeUs + stepUs; t < end; t += stepUs) {
+          times.add(t);
+        }
+      }
+      final sorted = times.where((t) => t >= 0).toList()..sort();
+      samples = [
+        for (final t in sorted)
+          VolumeSampleSpec(timeUs: t, gain: volume.valueAt(t, lerpDouble)),
+      ];
+  }
+  return AudioEnvelopeSpec(
+    volumeSamples: samples,
+    fadeInUs: effIn,
+    fadeOutUs: effOut,
   );
 }
 

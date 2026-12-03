@@ -202,10 +202,10 @@ Each phase ends with a working, tested build and a tag `v0.<phase>.0`.
 - [x] **8C:** Text motion: in / out / loop animation presets with durations (Arabic-safe ligature reveals)
 
 ### Phase 9 — Audio
-- [ ] Add audio from device (Photo Picker audio / SAF), extract audio from video
-- [ ] Audio lanes with waveforms, trim/split/move
-- [ ] Volume (clip + keyframes), fade in/out, mute original video audio
-- [ ] Voiceover recording from the dock's "Voice" tool (`RECORD_AUDIO` runtime permission; owner-added)
+- [x] Add audio from device (Photo Picker audio / SAF), extract audio from video
+- [x] Audio lanes with waveforms, trim/split/move
+- [x] Volume (clip + keyframes), fade in/out, mute original video audio
+- [x] Voiceover recording from the dock's "Voice" tool (`RECORD_AUDIO` runtime permission; owner-added)
 
 ### Phase 10 — Export
 - [ ] Export sheet: resolution (720p/1080p/4K if supported), fps (24/30/60), quality/bitrate, estimated size

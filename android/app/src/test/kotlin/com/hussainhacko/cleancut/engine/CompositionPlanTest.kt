@@ -20,7 +20,7 @@ class CompositionPlanTest {
         ClipSpec("content://i", SpecMediaKind.IMAGE, 3_000_000, inUs, outUs, speed, true, emptyList(), styleSpec(), null, false)
 
     private fun spec(vararg clips: ClipSpec, w: Long = 1080, h: Long = 1920, fps: Long = 30) =
-        CompositionSpec(clips.toList(), w, h, fps, backgroundSpec(), emptyList(), emptyList())
+        CompositionSpec(clips.toList(), w, h, fps, backgroundSpec(), emptyList(), emptyList(), emptyList())
 
     @Test
     fun `video keeps its trim and full source length`() {

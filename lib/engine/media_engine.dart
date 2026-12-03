@@ -4,6 +4,9 @@ import 'package:cleancut/engine/engine_api.g.dart';
 
 export 'package:cleancut/engine/engine_api.g.dart'
     show
+        AudioClipSpec,
+        AudioEnvelopeSpec,
+        AudioTrackSpec,
         BackgroundSpec,
         ClipSpec,
         ClipStyleSpec,
@@ -30,6 +33,7 @@ export 'package:cleancut/engine/engine_api.g.dart'
         TextTrackSpec,
         TransformSampleSpec,
         TransitionSpec,
+        VolumeSampleSpec,
         WaveformData;
 
 /// A playback position, tagged with the texture id of its preview.
@@ -80,6 +84,10 @@ abstract interface class MediaEngine {
 
   /// Seeks exactly to [positionUs].
   Future<void> seekTo(int positionUs);
+
+  /// Temporarily mutes or unmutes preview audio output without rebuilding the
+  /// composition (used during voiceover recording).
+  Future<void> setPreviewMuted({required bool muted});
 
   /// Releases the preview with [textureId] if it is still the current one.
   Future<void> disposePreview(int textureId);
@@ -153,6 +161,10 @@ final class PlatformMediaEngine implements MediaEngine, EngineFlutterApi {
 
   @override
   Future<void> seekTo(int positionUs) => _api.seekTo(positionUs);
+
+  @override
+  Future<void> setPreviewMuted({required bool muted}) =>
+      _api.setPreviewMuted(muted);
 
   @override
   Future<void> disposePreview(int textureId) => _api.disposePreview(textureId);

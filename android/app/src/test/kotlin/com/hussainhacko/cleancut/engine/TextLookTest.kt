@@ -164,6 +164,7 @@ class TextLookTest {
                 background = backgroundSpec(),
                 overlayTracks = emptyList(),
                 textTracks = listOf(TextTrackSpec(listOf(textSpec(startUs = 0L, durationUs = 3_000_000L, text = "One")))),
+                audioTracks = emptyList(),
             ),
         )
         val edited = CompositionPlan.of(
@@ -175,6 +176,7 @@ class TextLookTest {
                 background = backgroundSpec(),
                 overlayTracks = emptyList(),
                 textTracks = listOf(TextTrackSpec(listOf(textSpec(startUs = 1_000_000L, durationUs = 4_000_000L, text = "مرحبا")))),
+                audioTracks = emptyList(),
             ),
         )
         assertEquals(5_000_000L, base.durationUs)
@@ -191,6 +193,7 @@ class TextLookTest {
                 background = backgroundSpec(),
                 overlayTracks = emptyList(),
                 textTracks = listOf(TextTrackSpec(listOf(textSpec(startUs = 4_000_000L, durationUs = 3_000_000L)))),
+                audioTracks = emptyList(),
             ),
         )
         assertEquals(7_000_000L, extended.durationUs)
@@ -207,6 +210,7 @@ class TextLookTest {
                 background = backgroundSpec(),
                 overlayTracks = emptyList(),
                 textTracks = listOf(TextTrackSpec(listOf(textSpec(startUs = 0L, durationUs = 3_000_000L)))),
+                audioTracks = emptyList(),
             ),
         )
         assertFalse(textOnly.isEmpty)

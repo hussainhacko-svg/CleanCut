@@ -149,6 +149,7 @@ List<DockTool> dockToolsFor(TimelineSelection selection) => switch (selection) {
   AudioSelection() => const [
     DockTool.back,
     DockTool.split,
+    DockTool.duplicate,
     DockTool.volume,
     DockTool.speed,
     DockTool.delete,

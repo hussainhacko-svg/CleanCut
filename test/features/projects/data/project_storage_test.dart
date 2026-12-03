@@ -4,7 +4,10 @@ import 'dart:io';
 import 'package:cleancut/features/projects/data/autosaver.dart';
 import 'package:cleancut/features/projects/data/file_project_repository.dart';
 import 'package:cleancut/features/projects/data/project_codec.dart';
+import 'package:cleancut/features/projects/domain/model/animatable.dart';
+import 'package:cleancut/features/projects/domain/model/clip.dart';
 import 'package:cleancut/features/projects/domain/model/clip_transition.dart';
+import 'package:cleancut/features/projects/domain/model/keyframe.dart';
 import 'package:cleancut/features/projects/domain/model/project.dart';
 import 'package:cleancut/features/projects/domain/model/text_animation.dart';
 import 'package:cleancut/features/projects/domain/model/text_clip.dart';
@@ -189,11 +192,85 @@ void main() {
       final item0 = (track0['items'] as List).single as Map;
       (item0['clip'] as Map).remove('animation');
       final migrated = codec.decode(jsonEncode(v9Json));
-      expect(migrated.schemaVersion, 10);
+      expect(migrated.schemaVersion, Project.currentSchemaVersion);
       expect(
         migrated.textTracks.single.items.single.clip.animation,
         TextAnimation.none,
       );
+    });
+
+    test('round-trips Phase 9 audio envelopes and migrates v10 to v11', () {
+      final keyframedVol = Animatable<double>.keyframed([
+        Keyframe(timeUs: 0, value: 0.5),
+        Keyframe(timeUs: 1000000, value: 1.8),
+      ]);
+      final original = project(mainSeconds: [4]).copyWith(
+        mainTrack: project(mainSeconds: [4]).mainTrack.copyWith(
+          muted: true,
+          clips: [
+            project(mainSeconds: [4]).mainTrack.clips.single.copyWith(
+              volume: keyframedVol,
+              fadeInUs: 400000,
+              fadeOutUs: 600000,
+            ),
+          ],
+        ),
+        audioTracks: [
+          AudioTrack(
+            id: 'at0',
+            items: [
+              PlacedAudioClip(
+                startUs: 500000,
+                clip: AudioClip(
+                  id: 'a0',
+                  media: audio(seconds: 3),
+                  sourceInUs: 0,
+                  sourceOutUs: 3000000,
+                  speed: 1.5,
+                  keepPitch: false,
+                  volume: keyframedVol,
+                  fadeInUs: 300000,
+                  fadeOutUs: 500000,
+                  muted: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(codec.decode(codec.encode(original)), original);
+
+      // A v10 file stores scalar numeric `volume` on main, overlay, and audio
+      // clips and has no `mainTrack.muted`, `fadeInUs`, or `AudioClip.muted`.
+      final v10Json = jsonDecode(codec.encode(original)) as Map<String, dynamic>
+        ..['schemaVersion'] = 10;
+      final mainMap = v10Json['mainTrack'] as Map<String, dynamic>
+        ..remove('muted');
+      (mainMap['clips'] as List).single as Map<String, dynamic>
+        ..['volume'] = 0.75
+        ..remove('fadeInUs')
+        ..remove('fadeOutUs');
+      final audioTrack0 =
+          (v10Json['audioTracks'] as List).single as Map<String, dynamic>;
+      final audioItem0 =
+          (audioTrack0['items'] as List).single as Map<String, dynamic>;
+      audioItem0['clip'] as Map<String, dynamic>
+        ..['volume'] = 1.25
+        ..remove('keepPitch')
+        ..remove('muted');
+
+      final migrated = codec.decode(jsonEncode(v10Json));
+      expect(migrated.schemaVersion, Project.currentSchemaVersion);
+      expect(migrated.mainTrack.muted, isFalse);
+      expect(
+        migrated.mainTrack.clips.single.volume,
+        const Animatable<double>.constant(0.75),
+      );
+      expect(migrated.mainTrack.clips.single.fadeInUs, 0);
+      final migratedAudio = migrated.audioTracks.single.items.single.clip;
+      expect(migratedAudio.volume, const Animatable<double>.constant(1.25));
+      expect(migratedAudio.keepPitch, isTrue);
+      expect(migratedAudio.muted, isFalse);
     });
 
     test('rejects text clips with an invalid animation', () {
@@ -264,9 +341,9 @@ void main() {
     });
 
     test('runs migrations in order up to the current version', () {
-      // Simulates a future schema 11 whose project name moved twice.
+      // Simulates a future schema 12 whose project name moved twice.
       final migrating = ProjectCodec(
-        currentVersion: 11,
+        currentVersion: 12,
         migrations: {
           1: (json) => {...json, 'title': json['label']},
           2: (json) => {...json, 'name': json['title']},
@@ -278,6 +355,7 @@ void main() {
           8: (json) => json,
           9: (json) => json,
           10: (json) => json,
+          11: (json) => json,
         },
       );
       final v1 = project().toJson()
@@ -285,7 +363,7 @@ void main() {
         ..['label'] = 'Old'
         ..['schemaVersion'] = 1;
       final migrated = migrating.migrate(v1);
-      expect(migrated['schemaVersion'], 11);
+      expect(migrated['schemaVersion'], 12);
       expect(migrated['name'], 'Old');
     });
 

@@ -37,6 +37,7 @@ Clip _retimed(Clip clip, Clip updated) {
     transform: clip.transform.scaledInTime(factor),
     blur: scaleKeyframes(clip.blur, factor),
     mask: clip.mask?.scaledInTime(factor),
+    volume: scaleKeyframes(clip.volume, factor),
   );
 }
 
@@ -91,6 +92,7 @@ final class TrimClipCommand extends EditCommand {
       transform: clip.transform.shifted(shift),
       blur: shiftKeyframes(clip.blur, shift, lerpDouble),
       mask: clip.mask?.shifted(shift),
+      volume: shiftKeyframes(clip.volume, shift, lerpDouble),
     );
     return _withClips(project, updated);
   }
@@ -168,6 +170,8 @@ final class SplitClipCommand extends EditCommand {
       transform: clip.transform.clipped(offset),
       blur: clipKeyframes(clip.blur, offset, lerpDouble),
       mask: clip.mask?.clipped(offset),
+      volume: clipKeyframes(clip.volume, offset, lerpDouble),
+      fadeOutUs: 0,
       animation: clip.animation.forLeftPart,
     );
     final second = clip.copyWith(
@@ -177,6 +181,8 @@ final class SplitClipCommand extends EditCommand {
       transform: clip.transform.shifted(-offset),
       blur: shiftKeyframes(clip.blur, -offset, lerpDouble),
       mask: clip.mask?.shifted(-offset),
+      volume: shiftKeyframes(clip.volume, -offset, lerpDouble),
+      fadeInUs: 0,
       animation: clip.animation.forRightPart,
     );
 

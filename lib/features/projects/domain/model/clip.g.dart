@@ -44,7 +44,13 @@ _Clip _$ClipFromJson(Map<String, dynamic> json) => _Clip(
   animation: json['animation'] == null
       ? ClipAnimation.none
       : ClipAnimation.fromJson(json['animation'] as Map<String, dynamic>),
-  volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
+  volume: json['volume'] == null
+      ? const Animatable<double>.constant(1)
+      : const AnimatableDoubleConverter().fromJson(
+          json['volume'] as Map<String, dynamic>,
+        ),
+  fadeInUs: (json['fadeInUs'] as num?)?.toInt() ?? 0,
+  fadeOutUs: (json['fadeOutUs'] as num?)?.toInt() ?? 0,
   muted: json['muted'] as bool? ?? false,
 );
 
@@ -65,7 +71,9 @@ Map<String, dynamic> _$ClipToJson(_Clip instance) => <String, dynamic>{
   'blur': const AnimatableDoubleConverter().toJson(instance.blur),
   'mask': instance.mask?.toJson(),
   'animation': instance.animation.toJson(),
-  'volume': instance.volume,
+  'volume': const AnimatableDoubleConverter().toJson(instance.volume),
+  'fadeInUs': instance.fadeInUs,
+  'fadeOutUs': instance.fadeOutUs,
   'muted': instance.muted,
 };
 
@@ -81,9 +89,15 @@ _AudioClip _$AudioClipFromJson(Map<String, dynamic> json) => _AudioClip(
   sourceInUs: (json['sourceInUs'] as num).toInt(),
   sourceOutUs: (json['sourceOutUs'] as num).toInt(),
   speed: (json['speed'] as num?)?.toDouble() ?? 1.0,
-  volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
+  keepPitch: json['keepPitch'] as bool? ?? true,
+  volume: json['volume'] == null
+      ? const Animatable<double>.constant(1)
+      : const AnimatableDoubleConverter().fromJson(
+          json['volume'] as Map<String, dynamic>,
+        ),
   fadeInUs: (json['fadeInUs'] as num?)?.toInt() ?? 0,
   fadeOutUs: (json['fadeOutUs'] as num?)?.toInt() ?? 0,
+  muted: json['muted'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$AudioClipToJson(_AudioClip instance) =>
@@ -93,7 +107,9 @@ Map<String, dynamic> _$AudioClipToJson(_AudioClip instance) =>
       'sourceInUs': instance.sourceInUs,
       'sourceOutUs': instance.sourceOutUs,
       'speed': instance.speed,
-      'volume': instance.volume,
+      'keepPitch': instance.keepPitch,
+      'volume': const AnimatableDoubleConverter().toJson(instance.volume),
       'fadeInUs': instance.fadeInUs,
       'fadeOutUs': instance.fadeOutUs,
+      'muted': instance.muted,
     };

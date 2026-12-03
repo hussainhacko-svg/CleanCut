@@ -16,6 +16,7 @@ abstract class MainTrack with _$MainTrack {
     @Default(<Clip>[]) List<Clip> clips,
     @Default(<String, ClipTransition>{})
     Map<String, ClipTransition> transitions,
+    @Default(false) bool muted,
   }) = _MainTrack;
 
   const new _();

@@ -54,6 +54,8 @@ class EngineHost(
 
     override fun seekTo(positionUs: Long) = requirePreview().seekTo(positionUs)
 
+    override fun setPreviewMuted(muted: Boolean) = requirePreview().setPreviewMuted(muted)
+
     override fun disposePreview(textureId: Long) {
         if (preview?.textureId == textureId) releasePreview()
     }

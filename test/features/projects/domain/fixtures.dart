@@ -23,10 +23,15 @@ MediaRef image({String uri = 'content://media/image/1'}) =>
     MediaRef(uri: uri, kind: MediaKind.image, width: 1080, height: 1350);
 
 /// An audio file lasting [seconds].
-MediaRef audio({num seconds = 30}) => MediaRef(
-  uri: 'content://media/audio/1',
+MediaRef audio({
+  num seconds = 30,
+  String uri = 'content://media/audio/1',
+  String? displayName,
+}) => MediaRef(
+  uri: uri,
   kind: MediaKind.audio,
   durationUs: Micros.fromSeconds(seconds),
+  displayName: displayName,
 );
 
 /// A project whose main track holds one video per entry of [mainSeconds],

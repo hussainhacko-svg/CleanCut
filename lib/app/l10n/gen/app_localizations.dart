@@ -1863,6 +1863,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved style {index}'**
   String textSavedPresetLabel(int index);
+
+  /// No description provided for @timelineUnmuteOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute original audio'**
+  String get timelineUnmuteOriginal;
+
+  /// No description provided for @musicAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add audio'**
+  String get musicAddTitle;
+
+  /// No description provided for @musicFromDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio from device'**
+  String get musicFromDevice;
+
+  /// No description provided for @musicFromDeviceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import MP3, WAV, M4A and other audio files'**
+  String get musicFromDeviceSubtitle;
+
+  /// No description provided for @musicExtractFromVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract from video'**
+  String get musicExtractFromVideo;
+
+  /// No description provided for @musicExtractFromVideoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the soundtrack from a video in your gallery'**
+  String get musicExtractFromVideoSubtitle;
+
+  /// No description provided for @audioVideoNoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'That video has no audio track.'**
+  String get audioVideoNoTrack;
+
+  /// No description provided for @audioSplitOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the playhead inside the audio clip to split.'**
+  String get audioSplitOutside;
+
+  /// No description provided for @volumeLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get volumeLevel;
+
+  /// No description provided for @volumeMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get volumeMute;
+
+  /// No description provided for @volumeUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get volumeUnmute;
+
+  /// No description provided for @volumeExtractAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract audio'**
+  String get volumeExtractAudio;
+
+  /// No description provided for @volumeExtracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio extracted to audio track.'**
+  String get volumeExtracted;
+
+  /// No description provided for @volumeFadeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade in'**
+  String get volumeFadeIn;
+
+  /// No description provided for @volumeFadeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade out'**
+  String get volumeFadeOut;
+
+  /// No description provided for @volumeNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Images do not have an audio track.'**
+  String get volumeNoAudio;
+
+  /// No description provided for @volumeSecondsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String volumeSecondsValue(String seconds);
+
+  /// No description provided for @volumeFadeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a duration from 0 to {max} s.'**
+  String volumeFadeInvalid(String max);
+
+  /// No description provided for @voiceoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voiceover'**
+  String get voiceoverTitle;
+
+  /// No description provided for @voiceoverDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Voiceover'**
+  String get voiceoverDefaultName;
+
+  /// No description provided for @voiceoverTapToRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to record at the playhead'**
+  String get voiceoverTapToRecord;
+
+  /// No description provided for @voiceoverRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording…'**
+  String get voiceoverRecording;
+
+  /// No description provided for @voiceoverRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get voiceoverRecord;
+
+  /// No description provided for @voiceoverStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get voiceoverStop;
+
+  /// No description provided for @voiceoverCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting in {seconds}'**
+  String voiceoverCountdown(int seconds);
+
+  /// No description provided for @voiceoverPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone permission is required to record a voiceover.'**
+  String get voiceoverPermissionDenied;
+
+  /// No description provided for @voiceoverPermissionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow microphone'**
+  String get voiceoverPermissionRetry;
+
+  /// No description provided for @voiceoverTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording was too short to add.'**
+  String get voiceoverTooShort;
+
+  /// No description provided for @voiceoverFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record audio.'**
+  String get voiceoverFailed;
 }
 
 class _AppLocalizationsDelegate

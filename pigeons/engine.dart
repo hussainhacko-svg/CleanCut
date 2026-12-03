@@ -235,6 +235,35 @@ class TransitionSpec {
   final int durationUs;
 }
 
+/// Linear audio gain at clip-relative timeline time [timeUs] (Phase 9).
+///
+/// The engine interpolates linearly between consecutive samples. `gain` is in
+/// `0.0..2.0` (`1.0` = unity, `2.0` = +6 dB boost).
+class VolumeSampleSpec {
+  VolumeSampleSpec({required this.timeUs, required this.gain});
+
+  final int timeUs;
+  final double gain;
+}
+
+/// Per-clip audio gain envelope and edge fades (Phase 9).
+class AudioEnvelopeSpec {
+  AudioEnvelopeSpec({
+    required this.volumeSamples,
+    required this.fadeInUs,
+    required this.fadeOutUs,
+  });
+
+  /// At least one sample; one sample means a constant gain.
+  final List<VolumeSampleSpec> volumeSamples;
+
+  /// Effective equal-power fade-in duration at the start of the clip, in µs.
+  final int fadeInUs;
+
+  /// Effective equal-power fade-out duration at the end of the clip, in µs.
+  final int fadeOutUs;
+}
+
 /// One clip of the main or an overlay sequence. Times are microseconds.
 class ClipSpec {
   ClipSpec({
@@ -249,6 +278,7 @@ class ClipSpec {
     required this.style,
     this.transitionOut,
     this.muted = false,
+    this.audioEnvelope,
   });
 
   /// Content URI of the source.
@@ -284,6 +314,62 @@ class ClipSpec {
 
   /// Whether this clip's audio track is muted.
   final bool muted;
+
+  /// Optional volume curve and fade-in / fade-out envelope (Phase 9).
+  final AudioEnvelopeSpec? audioEnvelope;
+}
+
+/// One audio clip placed on an audio track (Phase 9).
+///
+/// [uri] may point to an audio file, a local voiceover file, or a video file
+/// (extracted zero-copy; the engine strips its video stream).
+class AudioClipSpec {
+  AudioClipSpec({
+    required this.startUs,
+    required this.uri,
+    required this.sourceDurationUs,
+    required this.sourceInUs,
+    required this.sourceOutUs,
+    required this.speed,
+    required this.keepPitch,
+    required this.muted,
+    required this.envelope,
+  });
+
+  /// Timeline start in microseconds.
+  final int startUs;
+
+  /// Content or file URI of the source.
+  final String uri;
+
+  /// Full length of the source file in microseconds.
+  final int sourceDurationUs;
+
+  /// Trim start within the source.
+  final int sourceInUs;
+
+  /// Trim end within the source (exclusive).
+  final int sourceOutUs;
+
+  /// Constant playback speed (0.1–10).
+  final double speed;
+
+  /// Whether sped-up or slowed-down audio keeps its pitch.
+  final bool keepPitch;
+
+  /// Whether this audio clip is muted.
+  final bool muted;
+
+  /// Volume curve and fade-in / fade-out envelope.
+  final AudioEnvelopeSpec envelope;
+}
+
+/// One audio track of non-overlapping placed audio clips (Phase 9).
+class AudioTrackSpec {
+  AudioTrackSpec({required this.clips});
+
+  /// Non-overlapping audio clips, sorted by start time.
+  final List<AudioClipSpec> clips;
 }
 
 /// An overlay clip placed at timeline time [startUs] (Phase 7A).
@@ -493,6 +579,7 @@ class CompositionSpec {
     required this.background,
     this.overlayTracks = const [],
     this.textTracks = const [],
+    this.audioTracks = const [],
   });
 
   /// Main-track clips in timeline order.
@@ -513,6 +600,9 @@ class CompositionSpec {
 
   /// Text tracks, frontmost first (index 0 renders on top of all lower tracks).
   final List<TextTrackSpec> textTracks;
+
+  /// Audio tracks played in parallel with visual tracks (Phase 9).
+  final List<AudioTrackSpec> audioTracks;
 }
 
 /// Player status, mirroring Media3's `Player.STATE_*`.
@@ -565,6 +655,11 @@ abstract class EngineHostApi {
 
   /// Seeks exactly to [positionUs] (frame-accurate).
   void seekTo(int positionUs);
+
+  /// Temporarily mutes or unmutes preview audio output without rebuilding the
+  /// composition (used during voiceover recording so speaker playback does not
+  /// bleed into the microphone).
+  void setPreviewMuted(bool muted);
 
   /// Releases the player and the texture, if [textureId] is still the
   /// current preview (a newer preview is left alone).

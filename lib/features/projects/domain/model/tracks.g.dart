@@ -18,6 +18,7 @@ _MainTrack _$MainTrackFromJson(Map<String, dynamic> json) => _MainTrack(
             MapEntry(k, ClipTransition.fromJson(e as Map<String, dynamic>)),
       ) ??
       const <String, ClipTransition>{},
+  muted: json['muted'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$MainTrackToJson(
@@ -25,6 +26,7 @@ Map<String, dynamic> _$MainTrackToJson(
 ) => <String, dynamic>{
   'clips': instance.clips.map((e) => e.toJson()).toList(),
   'transitions': instance.transitions.map((k, e) => MapEntry(k, e.toJson())),
+  'muted': instance.muted,
 };
 
 _PlacedClip _$PlacedClipFromJson(Map<String, dynamic> json) => _PlacedClip(

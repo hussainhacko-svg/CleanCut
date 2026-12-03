@@ -201,7 +201,8 @@ class FlutterError (
 /** Kind of a picked file. */
 enum class PickedMediaKind(val raw: Int) {
   VIDEO(0),
-  IMAGE(1);
+  IMAGE(1),
+  AUDIO(2);
 
   companion object {
     private val pigeonValues = values()
@@ -327,6 +328,18 @@ interface MediaPickerHostApi {
    * Returns the picked image, or null when cancelled or unreadable.
    */
   suspend fun pickImage(): PickedMedia?
+  /**
+   * Opens the system document picker for audio files (persisting read access).
+   *
+   * Returns the picked audio files in selection order; empty when cancelled.
+   */
+  suspend fun pickAudio(allowMultiple: Boolean): List<PickedMedia>
+  /**
+   * Opens the system photo picker for a single video (e.g. extract audio).
+   *
+   * Returns the picked video, or null when cancelled or unreadable.
+   */
+  suspend fun pickVideo(): PickedMedia?
 
   companion object {
     /** The codec used by MediaPickerHostApi. */
@@ -363,6 +376,42 @@ interface MediaPickerHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.pickImage())
+              } catch (exception: Throwable) {
+                MediaPickerApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.cleancut.MediaPickerHostApi.pickAudio$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val allowMultipleArg = args[0] as Boolean
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickAudio(allowMultipleArg))
+              } catch (exception: Throwable) {
+                MediaPickerApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.cleancut.MediaPickerHostApi.pickVideo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickVideo())
               } catch (exception: Throwable) {
                 MediaPickerApiPigeonUtils.wrapError(exception)
               }

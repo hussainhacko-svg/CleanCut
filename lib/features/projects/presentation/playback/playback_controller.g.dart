@@ -54,6 +54,52 @@ final class MediaEngineProvider
 
 String _$mediaEngineHash() => r'54881979b603a516f8648da7c73ecc9de35f43f0';
 
+/// The app's native voiceover recorder (one per app).
+
+@ProviderFor(voiceRecorder)
+final voiceRecorderProvider = VoiceRecorderProvider._();
+
+/// The app's native voiceover recorder (one per app).
+
+final class VoiceRecorderProvider
+    extends $FunctionalProvider<VoiceRecorder, VoiceRecorder, VoiceRecorder>
+    with $Provider<VoiceRecorder> {
+  /// The app's native voiceover recorder (one per app).
+  VoiceRecorderProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'voiceRecorderProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$voiceRecorderHash();
+
+  @$internal
+  @override
+  $ProviderElement<VoiceRecorder> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  VoiceRecorder create(Ref ref) {
+    return voiceRecorder(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(VoiceRecorder value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<VoiceRecorder>(value),
+    );
+  }
+}
+
+String _$voiceRecorderHash() => r'fd33ef839828f05be296a57e8fe71d659a9a8f19';
+
 /// Drives the preview player of one open project.
 
 @ProviderFor(Playback)
@@ -107,7 +153,7 @@ final class PlaybackProvider
   }
 }
 
-String _$playbackHash() => r'4b0c704b0431028c661d387f12023c0b1034ecf3';
+String _$playbackHash() => r'8dc7a719793d15d1bcc6faadd01c9e01b2daec8d';
 
 /// Drives the preview player of one open project.
 
